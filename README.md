@@ -55,12 +55,3 @@ photo. Clipboard history stays in memory and is hidden on the lock screen.
 
 [MIT](LICENSE) © 2026 Rıdvan. See [third-party notices](THIRD_PARTY_NOTICES.md).
 This project is not affiliated with Apple or Google.
-
-## Türkçe
-
-**Geliştirici: Rıdvan**
-
-Kotlin ile yazılmış, saydam tuşlu bir Android klavyesi (Android 8.0+). İnternet izni yoktur.
-
-**Kurulum:** **Releases** sayfasından APK'yı indirip telefona kur. Uygulamayı aç,
-**Enable in Android settings** ile klavyeyi etkinleştir, ardından **Choose as current keyboard** ile seç.
