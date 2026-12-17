@@ -1,5 +1,106 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Liquid Pill Keyboard</string>
+    <string name="app_name">Runeboard</string>
     <string name="subtype_english">English / Türkçe</string>
+
+    <string name="developed_by">Developed by Rıdvan</string>
+    <string name="status_enabled_selected">Status: enabled and selected ✓</string>
+    <string name="status_enabled_not_selected">Status: enabled, not yet selected</string>
+    <string name="status_not_enabled">Status: not enabled</string>
+    <string name="enable_in_settings">1. Enable in Android settings</string>
+    <string name="choose_current_keyboard">2. Choose as current keyboard</string>
+    <string name="enable_help">Turn on Runeboard in the list, then choose it with the second button. Android shows a standard warning for every third-party keyboard. This app has no internet permission and saves no typed text. Clipboard history is held in memory only.</string>
+
+    <string name="try_keyboard">Try the installed keyboard</string>
+    <string name="field_text">Text</string>
+    <string name="field_multiline">Multi-line notes</string>
+    <string name="field_email">Email</string>
+    <string name="field_password">Password</string>
+    <string name="field_number">Number</string>
+
+    <string name="language_layout">Language &amp; layout</string>
+    <string name="language">Language</string>
+    <string name="search_languages">Search languages</string>
+    <string name="keyboard_layout">Keyboard layout</string>
+
+    <string name="typing">Typing</string>
+    <string name="suggestions">Suggestions</string>
+    <string name="autocorrect">Autocorrect</string>
+    <string name="swipe_typing">Swipe typing</string>
+    <string name="double_space_period">Double-space period</string>
+    <string name="personal_dictionary">Personal dictionary</string>
+    <string name="reset_learned_words">Reset learned words</string>
+    <string name="typing_help">Suggestions, correction, glide typing and learning run fully offline. Nothing is learned in password, email or web-address fields.</string>
+
+    <string name="appearance">Appearance</string>
+    <string name="theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="auto_capitalization">Auto-capitalization</string>
+    <string name="key_shape">Key shape</string>
+    <string name="shape_pill">Capsule</string>
+    <string name="shape_rounded">Rounded</string>
+    <string name="shape_square">Square</string>
+    <string name="key_style">Key style</string>
+    <string name="style_glass">Glass</string>
+    <string name="style_clear">Clear</string>
+    <string name="key_height">Key height</string>
+    <string name="height_compact">Compact</string>
+    <string name="height_normal">Normal</string>
+    <string name="height_tall">Tall</string>
+    <string name="number_row">Number row</string>
+    <string name="bottom_gap">Bottom gap</string>
+    <string name="gap_small">Small</string>
+    <string name="gap_medium">Medium</string>
+    <string name="gap_large">Large</string>
+    <string name="font_weight">Font weight</string>
+    <string name="weight_regular">Regular</string>
+    <string name="weight_bold">Bold</string>
+    <string name="key_sound">Key sound</string>
+    <string name="background">Background</string>
+    <string name="background_colors">Colors</string>
+    <string name="background_photo">My photo</string>
+    <string name="background_plain">Plain</string>
+    <string name="background_blur">Background blur</string>
+    <string name="blur_none">None</string>
+    <string name="blur_light">Light</string>
+    <string name="blur_medium">Medium</string>
+    <string name="blur_strong">Strong</string>
+    <string name="choose_background_photo">Choose background photo</string>
+    <string name="vibrate">Vibrate on key press</string>
+    <string name="preview">Preview</string>
+    <string name="preview_hint">Type here to try the keyboard</string>
+
+    <string name="off">Off</string>
+    <string name="on">On</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="add">Add</string>
+    <string name="remove">Remove</string>
+    <string name="reset">Reset</string>
+    <string name="add_word">Add a word</string>
+    <string name="no_words">No words yet. Words you add are never corrected and are suggested first.</string>
+    <string name="could_not_read_picture">Could not read that picture</string>
+    <string name="you_are_in_settings">You are in settings.</string>
+    <string name="reset_learned_message">Forget the words and next-word pairs learned while typing. Your personal dictionary is kept.</string>
+    <string name="learned_deleted">Learned words deleted</string>
+
+    <string name="number_pad">Number pad</string>
+    <string name="ascii_emoticons">ASCII emoticons</string>
+    <string name="shift">Shift</string>
+    <string name="backspace">Backspace</string>
+    <string name="enter">Enter</string>
+    <string name="emoji_hold">Emoji, hold to switch keyboard</string>
+    <string name="space">Space</string>
+    <string name="shift_off">Shift off</string>
+    <string name="shift_on">Shift on</string>
+    <string name="caps_lock">Caps lock</string>
+
+    <string name="emoji">Emoji</string>
+    <string name="clipboard">Clipboard</string>
+    <string name="recently_used">Recently used</string>
+    <string name="clipboard_empty">Clipboard is empty. Copy some text.</string>
+    <string name="clear">Clear</string>
+    <string name="keyboard_settings">Keyboard settings</string>
 </resources>

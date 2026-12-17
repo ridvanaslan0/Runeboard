@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="android:Theme.Material.NoActionBar" />
+    <!-- Matches the system dark mode until the activity applies the saved choice. -->
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">#FF4D55</item>
+        <item name="android:colorPrimaryDark">#050506</item>
+        <item name="android:colorAccent">#FF4D55</item>
+        <item name="android:colorControlActivated">#FF4D55</item>
+        <item name="android:colorControlHighlight">#33FF4D55</item>
+        <item name="android:colorButtonNormal">#FF4D55</item>
+        <item name="android:alertDialogTheme">@style/AppDialog.Dark</item>
+    </style>
 </resources>

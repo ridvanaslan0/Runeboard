@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="developed_by">Rıdvan tarafından geliştirildi</string>
+    <string name="status_enabled_selected">Durum: etkin ve seçili ✓</string>
+    <string name="status_enabled_not_selected">Durum: etkin, henüz seçilmedi</string>
+    <string name="status_not_enabled">Durum: etkin değil</string>
+    <string name="enable_in_settings">1. Android ayarlarında etkinleştir</string>
+    <string name="choose_current_keyboard">2. Geçerli klavye olarak seç</string>
+    <string name="enable_help">Listeden Runeboard uygulamasını aç, ardından ikinci düğmeyle seç. Android her üçüncü taraf klavye için standart bir uyarı gösterir. Bu uygulamanın internet izni yoktur ve yazılan metni kaydetmez. Pano geçmişi yalnızca bellekte tutulur.</string>
+
+    <string name="try_keyboard">Yüklü klavyeyi dene</string>
+    <string name="field_text">Metin</string>
+    <string name="field_multiline">Çok satırlı notlar</string>
+    <string name="field_email">E-posta</string>
+    <string name="field_password">Şifre</string>
+    <string name="field_number">Sayı</string>
+
+    <string name="language_layout">Dil ve düzen</string>
+    <string name="language">Dil</string>
+    <string name="search_languages">Dil ara</string>
+    <string name="keyboard_layout">Klavye düzeni</string>
+
+    <string name="typing">Yazma</string>
+    <string name="suggestions">Öneriler</string>
+    <string name="autocorrect">Otomatik düzeltme</string>
+    <string name="swipe_typing">Kaydırarak yazma</string>
+    <string name="double_space_period">Çift boşlukta nokta</string>
+    <string name="personal_dictionary">Kişisel sözlük</string>
+    <string name="reset_learned_words">Öğrenilen kelimeleri sıfırla</string>
+    <string name="typing_help">Öneriler, düzeltme, kaydırarak yazma ve öğrenme tamamen çevrimdışı çalışır. Şifre, e-posta ve web adresi alanlarında hiçbir şey öğrenilmez.</string>
+
+    <string name="appearance">Görünüm</string>
+    <string name="theme">Tema</string>
+    <string name="theme_system">Sistem</string>
+    <string name="theme_light">Açık</string>
+    <string name="theme_dark">Koyu</string>
+    <string name="auto_capitalization">Otomatik büyük harf</string>
+    <string name="key_shape">Tuş şekli</string>
+    <string name="shape_pill">Kapsül</string>
+    <string name="shape_rounded">Yuvarlak</string>
+    <string name="shape_square">Kare</string>
+    <string name="key_style">Tuş stili</string>
+    <string name="style_glass">Cam</string>
+    <string name="style_clear">Berrak</string>
+    <string name="key_height">Tuş yüksekliği</string>
+    <string name="height_compact">Dar</string>
+    <string name="height_normal">Normal</string>
+    <string name="height_tall">Yüksek</string>
+    <string name="number_row">Sayı satırı</string>
+    <string name="bottom_gap">Alt boşluk</string>
+    <string name="gap_small">Küçük</string>
+    <string name="gap_medium">Orta</string>
+    <string name="gap_large">Büyük</string>
+    <string name="font_weight">Yazı kalınlığı</string>
+    <string name="weight_regular">Normal</string>
+    <string name="weight_bold">Kalın</string>
+    <string name="key_sound">Tuş sesi</string>
+    <string name="background">Arka plan</string>
+    <string name="background_colors">Renkler</string>
+    <string name="background_photo">Fotoğrafım</string>
+    <string name="background_plain">Düz</string>
+    <string name="background_blur">Arka plan bulanıklığı</string>
+    <string name="blur_none">Yok</string>
+    <string name="blur_light">Az</string>
+    <string name="blur_medium">Orta</string>
+    <string name="blur_strong">Güçlü</string>
+    <string name="choose_background_photo">Arka plan fotoğrafı seç</string>
+    <string name="vibrate">Tuşa basınca titreşim</string>
+    <string name="preview">Önizleme</string>
+    <string name="preview_hint">Klavyeyi denemek için buraya yazın</string>
+
+    <string name="off">Kapalı</string>
+    <string name="on">Açık</string>
+    <string name="cancel">İptal</string>
+    <string name="close">Kapat</string>
+    <string name="add">Ekle</string>
+    <string name="remove">Kaldır</string>
+    <string name="reset">Sıfırla</string>
+    <string name="add_word">Bir kelime ekle</string>
+    <string name="no_words">Henüz kelime yok. Eklediğiniz kelimeler düzeltilmez ve önce önerilir.</string>
+    <string name="could_not_read_picture">Bu resim okunamadı</string>
+    <string name="you_are_in_settings">Ayarlar ekranındasınız.</string>
+    <string name="reset_learned_message">Yazarken öğrenilen kelimeleri ve kelime çiftlerini unut. Kişisel sözlüğün korunur.</string>
+    <string name="learned_deleted">Öğrenilen kelimeler silindi</string>
+
+    <string name="number_pad">Sayı tuş takımı</string>
+    <string name="ascii_emoticons">ASCII ifadeler</string>
+    <string name="shift">Shift</string>
+    <string name="backspace">Geri sil</string>
+    <string name="enter">Enter</string>
+    <string name="emoji_hold">Emoji, klavyeyi değiştirmek için basılı tut</string>
+    <string name="space">Boşluk</string>
+    <string name="shift_off">Shift kapalı</string>
+    <string name="shift_on">Shift açık</string>
+    <string name="caps_lock">Büyük harf kilidi</string>
+
+    <string name="emoji">Emoji</string>
+    <string name="clipboard">Pano</string>
+    <string name="recently_used">Son kullanılanlar</string>
+    <string name="clipboard_empty">Pano boş. Bir metin kopyala.</string>
+    <string name="clear">Temizle</string>
+    <string name="keyboard_settings">Klavye ayarları</string>
+</resources>

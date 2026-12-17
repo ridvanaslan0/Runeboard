@@ -4,15 +4,15 @@ plugins {
 }
 
 android {
-    namespace = "com.liquidpill.keyboard"
+    namespace = "com.runeboard.keyboard"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.liquidpill.keyboard"
+        applicationId = "com.runeboard.keyboard"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 12
+        versionName = "1.7.0"
     }
     // A release is signed with your own key when CI or your shell provides one.
     val keystore = System.getenv("KEYSTORE_FILE")

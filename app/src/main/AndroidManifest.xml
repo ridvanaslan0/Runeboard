@@ -21,7 +21,7 @@
         </activity>
 
         <service
-            android:name=".ime.LiquidKeyboardService"
+            android:name=".ime.RuneKeyboardService"
             android:directBootAware="true"
             android:exported="true"
             android:label="@string/app_name"
