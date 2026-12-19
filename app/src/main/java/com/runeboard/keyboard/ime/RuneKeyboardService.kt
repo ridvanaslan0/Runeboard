@@ -2,6 +2,8 @@
 package com.runeboard.keyboard.ime
 
 import android.app.KeyguardManager
+import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Color
@@ -15,7 +17,11 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputContentInfo
 import android.view.inputmethod.InputMethodManager
+import android.widget.Toast
+import com.runeboard.keyboard.R
 import com.runeboard.keyboard.core.ClipHistory
 import com.runeboard.keyboard.core.FieldKind
 import com.runeboard.keyboard.ui.KeyboardHost
@@ -176,6 +182,40 @@ class RuneKeyboardService : InputMethodService(), KeyboardHost {
 
     override fun type(text: String) {
         currentInputConnection?.commitText(text, 1)
+    }
+
+    /**
+     * Offers a bundled GIF/sticker as rich content first. Editors that do not accept
+     * commitContent get the same file on the clipboard for a normal paste.
+     */
+    override fun commitMedia(asset: String, mimeType: String): Boolean {
+        val connection = currentInputConnection
+        if (connection != null) {
+            val uri = MediaProvider.uriFor(this, asset)
+            val description = ClipDescription("Runeboard", arrayOf(mimeType))
+            val content = InputContentInfo(uri, description, null)
+            try {
+                if (connection.commitContent(content, InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)) {
+                    return true
+                }
+            } catch (e: Exception) {
+                // Editors may refuse the content URI; the clipboard fallback below still works.
+            }
+        }
+        return copyMedia(asset, mimeType)
+    }
+
+    private fun copyMedia(asset: String, mimeType: String): Boolean {
+        val uri = MediaProvider.uriFor(this, asset)
+        val clip = ClipData(ClipDescription("Runeboard", arrayOf(mimeType)), ClipData.Item(uri))
+        return try {
+            clipboard.setPrimaryClip(clip)
+            val message = if (mimeType == "image/gif") R.string.gif_copied else R.string.sticker_copied
+            Toast.makeText(this, getString(message), Toast.LENGTH_SHORT).show()
+            true
+        } catch (e: Exception) {
+            false
+        }
     }
 
     override fun textBeforeCursor(max: Int): String =

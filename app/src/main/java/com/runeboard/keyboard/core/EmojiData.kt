@@ -21,12 +21,32 @@ object EmojiData {
         }
     }
 
+    /** Every token in list order; emoji_search/<language>.txt uses the same order. */
+    val allItems: List<String> by lazy { categories.flatMap { it.items } }
+
     fun hasTones(item: String) = item.any { it == '~' || it == '^' }
 
     /** [tone] 0 is the default yellow, 1..5 index [tones]. */
     fun withTone(item: String, tone: Int): String =
         if (tone in 1..tones.size) item.replace("~", tones[tone - 1]).replace("^", tones[tone - 1])
         else item.replace("~", "").replace("^", "\uFE0F")
+
+    /**
+     * The lookup key used by the bundled CLDR keyword files: the default presentation
+     * without variation selectors, skin-tone modifiers or placeholder marks.
+     */
+    fun searchKey(item: String): String = buildString {
+        val plain = withTone(item, 0)
+        var i = 0
+        while (i < plain.length) {
+            val cp = plain.codePointAt(i)
+            i += Character.charCount(cp)
+            val tone = cp in 0x1F3FB..0x1F3FF
+            if (cp != 0xFE0F && cp != 0x0000 && !tone && cp != '~'.code && cp != '^'.code) {
+                appendCodePoint(cp)
+            }
+        }
+    }
 
     val asciiGroups = listOf(
         AsciiGroup("Klasik", listOf(":)", ":-)", ":D", ":-D", "XD", ";)", ";-)", ":(", ":-(", ":'(", ":P", ";P", ":O", ":/", ":\\", ":|", ":*", ":3", ">:(", ">:)", "B)", "8)", "<3", "</3", "^_^", "^^", "-_-", "o_O", "O_o", ">_<", "T_T", "=)", "=D", ":')", "D:", "O:)")),

@@ -11,9 +11,11 @@ android {
         applicationId = "com.runeboard.keyboard"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.7.0"
+        versionCode = 13
+        versionName = "1.8.0"
     }
+    // Media assets are served as seekable content URIs for commitContent/clipboard paste.
+    androidResources { noCompress += listOf("gif", "png") }
     // A release is signed with your own key when CI or your shell provides one.
     val keystore = System.getenv("KEYSTORE_FILE")
     signingConfigs {

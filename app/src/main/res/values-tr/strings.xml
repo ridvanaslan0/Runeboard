@@ -100,4 +100,26 @@
     <string name="clipboard_empty">Pano boş. Bir metin kopyala.</string>
     <string name="clear">Temizle</string>
     <string name="keyboard_settings">Klavye ayarları</string>
+
+    <string name="gif">GIF</string>
+    <string name="stickers">Çıkartmalar</string>
+    <string name="search_emoji">Emoji ara</string>
+    <string name="search_gifs">GIF ara</string>
+    <string name="search_stickers">Çıkartma ara</string>
+    <string name="search_clipboard">Panoda ara</string>
+    <string name="close_search">Aramayı kapat</string>
+    <string name="clear_search">Aramayı temizle</string>
+    <string name="no_emoji_found">Emoji bulunamadı</string>
+    <string name="no_gifs_found">GIF bulunamadı</string>
+    <string name="no_stickers_found">Çıkartma bulunamadı</string>
+    <string name="clipboard_no_matches">Panoda eşleşme yok</string>
+    <string name="gif_copied">GIF kopyalandı. Alana yapıştırın.</string>
+    <string name="sticker_copied">Çıkartma kopyalandı. Alana yapıştırın.</string>
+    <string name="gif_cat_reactions">Tepkiler</string>
+    <string name="gif_cat_love">Aşk</string>
+    <string name="gif_cat_fun">Eğlence</string>
+    <string name="sticker_cat_faces">Yüzler</string>
+    <string name="sticker_cat_reactions">Tepkiler</string>
+    <string name="sticker_cat_cute">Sevimli</string>
+    <string name="sticker_cat_rune">Rune</string>
 </resources>

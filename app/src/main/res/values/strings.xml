@@ -103,4 +103,26 @@
     <string name="clipboard_empty">Clipboard is empty. Copy some text.</string>
     <string name="clear">Clear</string>
     <string name="keyboard_settings">Keyboard settings</string>
+
+    <string name="gif">GIF</string>
+    <string name="stickers">Stickers</string>
+    <string name="search_emoji">Search emoji</string>
+    <string name="search_gifs">Search GIFs</string>
+    <string name="search_stickers">Search stickers</string>
+    <string name="search_clipboard">Search clipboard</string>
+    <string name="close_search">Close search</string>
+    <string name="clear_search">Clear search</string>
+    <string name="no_emoji_found">No emoji found</string>
+    <string name="no_gifs_found">No GIFs found</string>
+    <string name="no_stickers_found">No stickers found</string>
+    <string name="clipboard_no_matches">No clipboard matches</string>
+    <string name="gif_copied">GIF copied. Paste it into the field.</string>
+    <string name="sticker_copied">Sticker copied. Paste it into the field.</string>
+    <string name="gif_cat_reactions">Reactions</string>
+    <string name="gif_cat_love">Love</string>
+    <string name="gif_cat_fun">Fun</string>
+    <string name="sticker_cat_faces">Faces</string>
+    <string name="sticker_cat_reactions">Reactions</string>
+    <string name="sticker_cat_cute">Cute</string>
+    <string name="sticker_cat_rune">Rune</string>
 </resources>

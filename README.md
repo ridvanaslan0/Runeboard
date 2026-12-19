@@ -45,8 +45,19 @@ Android 8.0 or newer. No internet permission and no third-party runtime librarie
 - A black, white and red rune-tile identity: a grid-square logo and launcher icon, rounded
   tile keys, grouped settings cards with switches and pickers, and a red-highlighted first
   suggestion
-- Emoji with categories, skin tones, a most-used tab, and ASCII emoticons
-- Clipboard history, held in memory only
+- Emoji with categories, skin tones and a most-used tab, plus ASCII emoticons
+- **GIFs and stickers**: 18 animated GIFs and 24 stickers drawn for Runeboard, with category tabs
+  and the same black, white and red look. Tapping inserts the image with Android's
+  `commitContent` API from a non-exported provider over bundled assets; when a field takes only
+  text, the image URI is copied to the clipboard with a localized message instead
+- **In-panel search** for emoji, GIFs, stickers and clipboard: the search row opens a compact
+  keyboard built from the current board, and results update as you type. Emoji keywords are
+  bundled from Unicode CLDR annotations for 78 locales plus English, so search runs in the
+  keyboard's selected language (case-, diacritic- and vowel-sign-insensitive; English keywords
+  as fallback); GIF and
+  sticker search uses tags plus the localized emoji keywords, and clipboard search filters the
+  in-memory history
+- Clipboard history, held in memory only, searchable from its own panel
 - Key pop-ups, sound, vibration, bold or regular system font
 - Optional number row, auto-capitalization, and adjustable height and bottom gap off
 
@@ -78,8 +89,10 @@ The app has no internet permission. It does not save typed text. On the device i
 settings, emoji usage counts, skin-tone choices and, if you pick one, a small copy of your background
 photo. Clipboard history stays in memory and is hidden on the lock screen. Learned words and
 next-word pairs stay on the device; nothing is learned or corrected in password, email or web-address
-fields, and the settings screen can delete all learned data. Every dictionary is bundled in the APK;
-nothing is downloaded at runtime.
+fields, and the settings screen can delete all learned data. Every dictionary, GIF, sticker and
+emoji keyword table is bundled in the APK; nothing is downloaded at runtime. Media URIs are
+served only by an internal, non-exported provider and granted per insertion; clipboard history
+stays in memory.
 
 ## Known limits
 
@@ -96,6 +109,10 @@ nothing is downloaded at runtime.
 - No autocorrect suggestions from a bundled N-gram corpus; next-word pairs come from your own typing
 - Glass is simulated; the app behind the keyboard is not blurred
 - Emoji your phone's font cannot draw are hidden
+- GIFs and stickers are a small curated set drawn locally, not a search engine; there is no
+  online GIF catalog
+- Emoji search keywords cover the 78 CLDR locales plus English; Sorani, Esperanto and Tibetan
+  fall back to English keywords
 
 ## License
 
@@ -144,8 +161,18 @@ rune-döşe logosuyla Runeboard. İnternet izni yoktur.
   görünüm, açık/koyu tema, dört bulanıklık düzeyiyle arka plan
 - Siyah, beyaz ve kırmızı rune-döşe kimliği: ızgara döşeli logo ve başlatıcı simgesi,
   yuvarlatılmış kare tuşlar, gruplu ayar kartları ve kırmızı vurgulu ilk öneri
-- Kategorili emoji, ten tonları, en çok kullanılanlar ve ASCII ifadeler
-- Panoya kopyalananlar yalnızca bellekte tutulur
+- Kategorili emoji, ten tonları ve en çok kullanılanlar, ayrıca ASCII ifadeler
+- **GIF ve çıkartmalar**: Runeboard için çizilmiş 18 hareketli GIF ve 24 çıkartma, kategori
+  sekmeleriyle aynı siyah-beyaz-kırmızı görünümde. Dokununca görsel, APK'ya gömülü varlıkları
+  sunan dışa kapalı bir sağlayıcıdan Android'in `commitContent` API'siyle eklenir; alan yalnızca
+  metin kabul ediyorsa görsel bağlantısı panoya kopyalanır ve yerelleştirilmiş bir mesaj gösterilir
+- **Panel içi arama**: emoji, GIF, çıkartma ve pano panellerindeki arama satırı, etkin düzenden
+  türetilen kompakt bir klavye açar ve sonuçlar yazdıkça süzülür. Emoji anahtar sözcükleri 78
+  yerel ayar ve İngilizce için Unicode CLDR açıklamalarından pakete gömülüdür; arama klavyenin
+  seçili dilinde yapılır (büyük/küçük harf, aksan ve ünlü işaretlerine duyarsız; yedek olarak
+  sözcükler). GIF ve çıkartma araması kendi etiketleriyle yerelleştirilmiş emoji anahtar
+  sözcüklerini, pano araması ise bellekteki geçmişi süzer
+- Panoya kopyalananlar yalnızca bellekte tutulur ve kendi panelinden aranabilir
 - Tuş balonu, ses, titreşim, kalın veya normal sistem yazı tipi
 - İsteğe bağlı sayı satırı, otomatik büyük harf, ayarlanabilir yükseklik ve alt boşluk
 
@@ -156,7 +183,9 @@ yoktur. Amharca temel hece tablosunu ve yaygın ünlü biçimlerini içerir; oto
 birleştirmesi henüz yoktur. Khmer, Birmanca ve Tibetçe ana harfleri içerir, her alt simge veya
 nadir ünlü ilk katmanda değildir. Kaydırma, sinir ağı değil kompakt bir yol çözücü kullanır.
 Otomatik dil geçişi yoktur; dil ayarlardan seçilir. Cam görünümü simülasyondur; arkadaki
-uygulama bulanıklaştırılmaz.
+uygulama bulanıklaştırılmaz. GIF ve çıkartmalar çevrimdışı, küçük ve özenle çizilmiş bir
+koleksiyondur; çevrimiçi GIF kataloğu yoktur. Emoji arama anahtar sözcükleri 78 CLDR yerel ayarını ve
+İngilizceyi kapsar; Soranice, Esperanto ve Tibetçe İngilizce anahtar sözcüklere düşer.
 
 **Kurulum:** **Releases** sayfasından APK'yı indirip telefona kur. Uygulamayı aç,
 **Enable in Android settings** ile klavyeyi etkinleştir, ardından **Choose as current keyboard** ile seç.

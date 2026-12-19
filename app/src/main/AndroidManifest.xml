@@ -33,5 +33,12 @@
                 android:name="android.view.im"
                 android:resource="@xml/method" />
         </service>
+
+        <!-- Serves bundled GIF and sticker files to apps that accept rich content. -->
+        <provider
+            android:name=".ime.MediaProvider"
+            android:authorities="${applicationId}.media"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

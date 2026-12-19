@@ -14,8 +14,10 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.media.AudioManager
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.os.SystemClock
 import android.text.TextUtils
+import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.TextView
 import android.util.TypedValue
@@ -56,6 +58,8 @@ interface KeyboardHost {
     val learningAllowed: Boolean get() = true
     /** Glide typing is off in the settings preview, where a drag should scroll instead. */
     val swipeAllowed: Boolean get() = true
+    /** Inserts a bundled GIF/sticker, or copies it to the clipboard if the editor can't. */
+    fun commitMedia(asset: String, mimeType: String): Boolean = false
 }
 
 @SuppressLint("ViewConstructor")
@@ -64,6 +68,8 @@ class KeyboardView(context: Context, private val host: KeyboardHost) : LinearLay
     private companion object {
         const val CLIPBOARD = -2
         const val LAYOUT = -3
+        const val GIF = -4
+        const val STICKER = -5
         /** How long the menu waits after the last key before it takes the bar back. */
         const val MENU_AFTER_TYPING_MS = 1800L
     }
@@ -88,6 +94,18 @@ class KeyboardView(context: Context, private val host: KeyboardHost) : LinearLay
     private val recentTab = EmojiData.categories.size + 1
     /** The emoji whose skin tones are on offer, if any. */
     private var toneFor: String? = null
+    /** In-panel search: typed query and the host whose results are replaced live. */
+    private var searchOpen = false
+    private var searchQuery = ""
+    private var searchResultsHost: FrameLayout? = null
+    private var searchFieldView: TextView? = null
+    private var searchClearButton: RuneKeyView? = null
+    private var gifCategory = 0
+    private var stickerCategory = 0
+    private val supportedEmoji: List<String> by lazy {
+        val paint = Paint()
+        EmojiData.allItems.filter { paint.hasGlyph(EmojiData.withTone(it, 0)) }.distinct()
+    }
 
     /** A letter key, its tap label, and the label on the board's shift layer. */
     private class LetterKey(val view: RuneKeyView, val base: String, val shifted: String?)
@@ -553,6 +571,9 @@ class KeyboardView(context: Context, private val host: KeyboardHost) : LinearLay
         this.enterLabel = enterLabel
         page = if (kind == FieldKind.NUMBER) Page.NUMPAD else Page.LETTERS
         panelTab = -1
+        toneFor = null
+        searchOpen = false
+        searchQuery = ""
         shift.reset()
         finishHangul()
         render()
@@ -599,10 +620,15 @@ class KeyboardView(context: Context, private val host: KeyboardHost) : LinearLay
         shiftKey = null
         suggestionStrip = null
         toolbarRow = null
+        searchResultsHost = null
+        searchFieldView = null
+        searchClearButton = null
         renderSmartBar()
         when {
-            panelTab == CLIPBOARD -> renderClipboard()
+            panelTab == CLIPBOARD -> if (searchOpen) renderClipboardSearch() else renderClipboard()
             panelTab == LAYOUT -> renderLayoutPanel()
+            panelTab == GIF -> renderMediaPanel(isGif = true)
+            panelTab == STICKER -> renderMediaPanel(isGif = false)
             panelTab >= 0 -> renderPanel()
             else -> renderKeys()
         }
@@ -800,6 +826,12 @@ class KeyboardView(context: Context, private val host: KeyboardHost) : LinearLay
         item(context.getString(R.string.emoji), R.drawable.ic_emoji, inEmoji) {
             openPanel(if (inEmoji) -1 else firstEmojiTab())
         }
+        item(context.getString(R.string.gif), R.drawable.ic_gif, panelTab == GIF) {
+            openPanel(if (panelTab == GIF) -1 else GIF)
+        }
+        item(context.getString(R.string.stickers), R.drawable.ic_sticker, panelTab == STICKER) {
+            openPanel(if (panelTab == STICKER) -1 else STICKER)
+        }
         item(context.getString(R.string.ascii_emoticons), R.drawable.ic_ascii, panelTab == ascii) {
             openPanel(if (panelTab == ascii) -1 else ascii)
         }
@@ -971,8 +1003,290 @@ class KeyboardView(context: Context, private val host: KeyboardHost) : LinearLay
     private fun openPanel(tab: Int) {
         panelTab = tab
         toneFor = null
+        searchOpen = false
+        searchQuery = ""
         post { render(); fadeInBody() }
     }
+
+    private fun tabHeight() = rowHeight() * 4 / 5
+
+    private fun isEmojiPanel() = panelTab in 0 until EmojiData.categories.size || panelTab == recentTab
+
+    private fun searchHintRes(): Int = when (panelTab) {
+        GIF -> R.string.search_gifs
+        STICKER -> R.string.search_stickers
+        CLIPBOARD -> R.string.search_clipboard
+        else -> R.string.search_emoji
+    }
+
+    /** Row height of the compact keyboard: leaves room for live results inside bodyHeight. */
+    private fun compactRowHeight(): Int {
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        return maxOf(dp(if (landscape) 20 else 26), (rowHeight() * 0.58f).toInt())
+    }
+
+    /** The current language's board rows in reading order. */
+    private fun compactRows(): List<List<String>> {
+        val board = LayoutBoards.of(keyboardLayout())
+        return if (Languages.of(prefs.language).rtl) board.rows.map { it.reversed() } else board.rows
+    }
+
+    private fun openSearch() {
+        val searchable = isEmojiPanel() || panelTab == GIF || panelTab == STICKER || panelTab == CLIPBOARD
+        if (!searchable || searchOpen) return
+        searchOpen = true
+        searchQuery = ""
+        toneFor = null
+        post { render(); fadeInBody() }
+    }
+
+    private fun closeSearch() {
+        if (!searchOpen) return
+        searchOpen = false
+        searchQuery = ""
+        toneFor = null
+        post { render(); fadeInBody() }
+    }
+
+    private fun clearSearch() {
+        if (searchQuery.isEmpty()) return
+        searchQuery = ""
+        syncSearch()
+    }
+
+    private fun appendSearch(text: String) {
+        if (!searchOpen) return
+        if (text == " " && (searchQuery.isEmpty() || searchQuery.endsWith(" "))) return
+        if (searchQuery.length + text.length > 64) return
+        searchQuery += text
+        syncSearch()
+    }
+
+    private fun deleteSearch() {
+        if (searchQuery.isEmpty()) return
+        val cut = searchQuery.offsetByCodePoints(searchQuery.length, -1)
+        searchQuery = searchQuery.substring(0, cut)
+        syncSearch()
+    }
+
+    /** Refreshes only the field and live results so the compact keyboard stays in place. */
+    private fun syncSearch() {
+        val hint = context.getString(searchHintRes())
+        searchFieldView?.let { field ->
+            field.text = if (searchQuery.isEmpty()) hint else searchQuery
+            field.setTextColor(if (searchQuery.isEmpty()) palette.muted else palette.text)
+        }
+        searchClearButton?.visibility = if (searchQuery.isEmpty()) View.INVISIBLE else View.VISIBLE
+        if (toneFor == null) populateSearchResults()
+    }
+
+    /** A tappable search field at the top of every emoji, GIF, sticker and clipboard panel. */
+    private fun addSearchRow(active: Boolean) {
+        val height = tabHeight()
+        val hint = context.getString(searchHintRes())
+        val line = row(height)
+        val lead = pill("") { if (active) closeSearch() else openSearch() }
+        lead.icon = if (active) R.drawable.ic_back else R.drawable.ic_search
+        lead.special = true
+        lead.contentDescription = if (active) context.getString(R.string.close_search) else hint
+        line.addView(lead, LayoutParams(dp(42), LayoutParams.MATCH_PARENT))
+        val field = TextView(context)
+        field.gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        field.typeface = face
+        field.textSize = 15f
+        field.maxLines = 1
+        field.ellipsize = TextUtils.TruncateAt.END
+        field.setPadding(dp(12), 0, dp(12), 0)
+        field.textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+        field.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(palette.keyTop, palette.keyBottom),
+        ).apply {
+            cornerRadius = dp(intArrayOf(16, 10, 6)[prefs.shape.coerceIn(0, 2)]).toFloat()
+            setStroke(dp(1), if (active) palette.accent else palette.border)
+        }
+        field.text = hint
+        field.setTextColor(palette.muted)
+        if (!active) field.setOnClickListener { openSearch() }
+        line.addView(field, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).also {
+            it.setMargins(dp(3), dp(2), dp(3), dp(2))
+        })
+        if (active) {
+            searchFieldView = field
+            field.text = if (searchQuery.isEmpty()) hint else searchQuery
+            field.setTextColor(if (searchQuery.isEmpty()) palette.muted else palette.text)
+            val clear = pill("") { clearSearch() }
+            clear.icon = R.drawable.ic_close
+            clear.special = true
+            clear.contentDescription = context.getString(R.string.clear_search)
+            clear.visibility = if (searchQuery.isEmpty()) View.INVISIBLE else View.VISIBLE
+            searchClearButton = clear
+            line.addView(clear, LayoutParams(dp(42), LayoutParams.MATCH_PARENT))
+        }
+    }
+
+    /** Live results plus a compact keyboard made from the active language's own rows. */
+    private fun renderSearchPanel() {
+        val total = bodyHeight()
+        val tabH = tabHeight()
+        val toned = toneFor?.takeIf { isEmojiPanel() }
+        if (toned != null) {
+            val tones = row(tabH)
+            renderTones(tones, toned)
+        } else {
+            addSearchRow(true)
+        }
+        val rows = compactRows()
+        val keyH = compactRowHeight()
+        val resultsH = total - tabH - rows.size * keyH
+        val host = FrameLayout(context)
+        searchResultsHost = host
+        addView(host, LayoutParams(LayoutParams.MATCH_PARENT, resultsH))
+        populateSearchResults()
+        addCompactKeyboard(rows, keyH)
+    }
+
+    private fun addCompactKeyboard(rows: List<List<String>>, height: Int) {
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val tight = height <= dp(28)
+        rows.forEachIndexed { index, labels ->
+            val line = row(height)
+            for (label in labels) {
+                if (label.isEmpty()) {
+                    line.addView(View(context), LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+                    continue
+                }
+                val key = pill(label) { appendSearch(label) }
+                key.immediate = true
+                key.insetX = 1.6f
+                key.insetY = if (tight) 2.0f else 2.6f
+                key.textSizeSp = when {
+                    tight -> 13f
+                    labels.size > 11 -> 13f
+                    labels.size > 8 -> 15f
+                    else -> 18f
+                }
+                line.place(key, 1f)
+            }
+            if (index == rows.lastIndex) {
+                val space = pill(context.getString(R.string.space)) { appendSearch(" ") }
+                space.immediate = true
+                space.special = true
+                space.insetX = 1.6f
+                space.insetY = if (tight) 2.0f else 2.6f
+                space.textSizeSp = when {
+                    tight -> 9f
+                    landscape -> 9f
+                    else -> 10f
+                }
+                line.place(space, 1.35f)
+                val delete = pill("") { deleteSearch() }
+                delete.icon = R.drawable.ic_backspace
+                delete.immediate = true
+                delete.repeats = true
+                delete.special = true
+                delete.insetX = 1.6f
+                delete.insetY = if (tight) 2.0f else 2.6f
+                delete.contentDescription = context.getString(R.string.backspace)
+                if (prefs.sound) delete.sound = AudioManager.FX_KEYPRESS_DELETE
+                line.place(delete, 1.25f)
+            }
+        }
+    }
+
+    private fun populateSearchResults() {
+        val container = searchResultsHost ?: return
+        container.removeAllViews()
+        val query = searchQuery
+        when {
+            panelTab == CLIPBOARD -> populateClipboardSearch(container, query)
+            panelTab == GIF -> populateMediaSearch(container, GifData.all, R.string.no_gifs_found, query, isGif = true)
+            panelTab == STICKER -> populateMediaSearch(container, StickerData.all, R.string.no_stickers_found, query, isGif = false)
+            else -> {
+                val keywords = EmojiKeywordStore.load(context, prefs.language)
+                val results = EmojiSearch.filter(supportedEmoji, keywords, query)
+                if (results.isEmpty()) {
+                    container.addView(
+                        messageView(context.getString(R.string.no_emoji_found)),
+                        FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
+                    )
+                } else {
+                    val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+                    val grid = GridView(context)
+                    grid.numColumns = if (landscape) 14 else 8
+                    grid.stretchMode = GridView.STRETCH_COLUMN_WIDTH
+                    grid.selector = GradientDrawable()
+                    grid.adapter = ItemsAdapter(results, ascii = false, cellHeight = dp(38), emojiTextSize = 22f)
+                    if (toneFor != null) grid.setSelection(gridPosition)
+                    container.addView(grid, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+                }
+            }
+        }
+    }
+
+    private fun populateMediaSearch(
+        container: FrameLayout,
+        items: List<MediaItem>,
+        emptyMessage: Int,
+        query: String,
+        isGif: Boolean,
+    ) {
+        val keywords = EmojiKeywordStore.load(context, prefs.language)
+        val results = MediaSearch.filter(items, query, keywords)
+        if (results.isEmpty()) {
+            container.addView(
+                messageView(context.getString(emptyMessage)),
+                FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
+            )
+            return
+        }
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val grid = GridView(context)
+        grid.numColumns = if (landscape) 10 else 6
+        grid.stretchMode = GridView.STRETCH_COLUMN_WIDTH
+        grid.selector = GradientDrawable()
+        grid.adapter = MediaAdapter(results, isGif)
+        container.addView(grid, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    private fun populateClipboardSearch(container: FrameLayout, query: String) {
+        val clips = host.clips()
+        val filtered = TextSearch.filterTexts(clips, query)
+        when {
+            clips.isEmpty() -> container.addView(
+                messageView(context.getString(R.string.clipboard_empty)),
+                FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
+            )
+            filtered.isEmpty() -> container.addView(
+                messageView(context.getString(R.string.clipboard_no_matches)),
+                FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
+            )
+            else -> container.addView(
+                clipboardList(filtered, null),
+                FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
+            )
+        }
+    }
+
+    private fun messageView(value: String) = TextView(context).apply {
+        text = value
+        gravity = Gravity.CENTER
+        typeface = face
+        textSize = 15f
+        setTextColor(palette.muted)
+        setPadding(dp(16), dp(12), dp(16), dp(12))
+    }
+
+    private fun mediaCategoryTitle(key: String): String = context.getString(
+        when (key) {
+            "love" -> R.string.gif_cat_love
+            "fun" -> R.string.gif_cat_fun
+            "faces" -> R.string.sticker_cat_faces
+            "cute" -> R.string.sticker_cat_cute
+            "rune" -> R.string.sticker_cat_rune
+            else -> R.string.gif_cat_reactions
+        }
+    )
 
     /** The arrangements available for the selected language, reachable from the bar itself. */
     private fun renderLayoutPanel() {
@@ -995,40 +1309,47 @@ class KeyboardView(context: Context, private val host: KeyboardHost) : LinearLay
     }
 
     private fun renderPanel() {
-        val total = bodyHeight()
-        val tabHeight = rowHeight() * 4 / 5
         val isAscii = panelTab == EmojiData.categories.size
+        if (searchOpen && !isAscii) {
+            renderSearchPanel()
+            return
+        }
+        if (isAscii) searchOpen = false
+        val total = bodyHeight()
+        val tabH = tabHeight()
         val items = if (isAscii) EmojiData.asciiGroups[asciiGroup].items else if (panelTab == recentTab) EmojiUsage(prefs.emojiUsage).items
             else supported(panelTab)
+        val searchH = if (isAscii) 0 else tabH
+        if (searchH > 0) addSearchRow(false)
 
-        val tabs = row(tabHeight)
+        val tabs = row(tabH)
         val toned = toneFor
         if (toned != null) renderTones(tabs, toned) else {
-        val recent = pill("") { openPanel(recentTab) }
-        recent.icon = R.drawable.ic_tab_recent
-        recent.contentDescription = context.getString(R.string.recently_used)
-        recent.special = true
-        recent.accented = panelTab == recentTab
-        recent.textSizeSp = 16f
-        tabs.place(recent, 1f)
-        EmojiData.categories.forEachIndexed { index, category ->
-            val tab = pill("") { openPanel(index) }
-            tab.icon = tabIcons[index]
-            tab.contentDescription = category.name
-            tab.special = true
-            tab.accented = index == panelTab
-            tab.textSizeSp = 16f
-            tabs.place(tab, 1f)
-        }
-        val asciiTab = pill(":-)") { openPanel(EmojiData.categories.size) }
-        asciiTab.contentDescription = context.getString(R.string.ascii_emoticons)
-        asciiTab.special = true
-        asciiTab.accented = isAscii
-        asciiTab.textSizeSp = 14f
-        tabs.place(asciiTab, 1.3f)
+            val recent = pill("") { openPanel(recentTab) }
+            recent.icon = R.drawable.ic_tab_recent
+            recent.contentDescription = context.getString(R.string.recently_used)
+            recent.special = true
+            recent.accented = panelTab == recentTab
+            recent.textSizeSp = 16f
+            tabs.place(recent, 1f)
+            EmojiData.categories.forEachIndexed { index, category ->
+                val tab = pill("") { openPanel(index) }
+                tab.icon = tabIcons[index]
+                tab.contentDescription = category.name
+                tab.special = true
+                tab.accented = index == panelTab
+                tab.textSizeSp = 16f
+                tabs.place(tab, 1f)
+            }
+            val asciiTab = pill(":-)") { openPanel(EmojiData.categories.size) }
+            asciiTab.contentDescription = context.getString(R.string.ascii_emoticons)
+            asciiTab.special = true
+            asciiTab.accented = isAscii
+            asciiTab.textSizeSp = 14f
+            tabs.place(asciiTab, 1.3f)
         }
 
-        val chipHeight = if (isAscii) tabHeight * 4 / 5 else 0
+        val chipHeight = if (isAscii) tabH * 4 / 5 else 0
         if (isAscii) renderAsciiGroups(chipHeight)
 
         val grid = GridView(context)
@@ -1038,9 +1359,13 @@ class KeyboardView(context: Context, private val host: KeyboardHost) : LinearLay
         grid.selector = GradientDrawable()
         grid.adapter = ItemsAdapter(items, isAscii)
         grid.setSelection(if (toned != null) gridPosition else 0)
-        addView(grid, LayoutParams(LayoutParams.MATCH_PARENT, total - tabHeight * 2 - chipHeight))
+        addView(grid, LayoutParams(LayoutParams.MATCH_PARENT, total - searchH - tabH * 2 - chipHeight))
+        addPanelControls(tabH)
+    }
 
-        val controls = row(tabHeight)
+    /** Shared bottom row for the emoji, GIF and sticker panels. */
+    private fun addPanelControls(height: Int) {
+        val controls = row(height)
         controls.gravity = Gravity.CENTER
         val abc = pill("ABC") { openPanel(-1) }
         val space = pill(context.getString(R.string.space)) { host.type(" ") }
@@ -1060,6 +1385,39 @@ class KeyboardView(context: Context, private val host: KeyboardHost) : LinearLay
         controls.place(space, 4f)
         controls.place(delete, 1.5f)
         controls.place(enter, 1.7f)
+    }
+
+    private fun renderMediaPanel(isGif: Boolean) {
+        if (searchOpen) {
+            renderSearchPanel()
+            return
+        }
+        val total = bodyHeight()
+        val tabH = tabHeight()
+        addSearchRow(false)
+        val categories = if (isGif) GifData.categories else StickerData.categories
+        val selected = (if (isGif) gifCategory else stickerCategory).coerceIn(0, categories.lastIndex)
+        val tabs = row(tabH)
+        categories.forEachIndexed { index, category ->
+            val title = mediaCategoryTitle(category.key)
+            val tab = pill(title) {
+                if (isGif) gifCategory = index else stickerCategory = index
+                post { render(); slideInGrid(if (index > selected) 1 else -1) }
+            }
+            tab.special = true
+            tab.accented = index == selected
+            tab.textSizeSp = 14f
+            tab.contentDescription = title
+            tabs.place(tab, 1f)
+        }
+        val grid = GridView(context)
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        grid.numColumns = if (landscape) 10 else 6
+        grid.stretchMode = GridView.STRETCH_COLUMN_WIDTH
+        grid.selector = GradientDrawable()
+        grid.adapter = MediaAdapter(categories[selected].items, isGif)
+        addView(grid, LayoutParams(LayoutParams.MATCH_PARENT, total - tabH * 3))
+        addPanelControls(tabH)
     }
 
     private var gridPosition = 0
@@ -1126,13 +1484,50 @@ class KeyboardView(context: Context, private val host: KeyboardHost) : LinearLay
     }
 
     fun refreshClipboard() {
-        if (panelTab == CLIPBOARD) post { render() }
+        if (panelTab != CLIPBOARD) return
+        post { if (searchOpen) syncSearch() else render() }
     }
 
     private fun renderClipboard() {
-        val controlHeight = rowHeight() * 4 / 5
-        val listHeight = bodyHeight() - controlHeight
+        val total = bodyHeight()
+        val controlHeight = tabHeight()
+        addSearchRow(false)
+        val listHeight = total - controlHeight * 2
         val clips = host.clips()
+        val empty = if (clips.isEmpty()) context.getString(R.string.clipboard_empty) else null
+        addView(clipboardList(clips, empty), LayoutParams(LayoutParams.MATCH_PARENT, listHeight))
+
+        val controls = row(controlHeight)
+        val abc = pill("ABC") { openPanel(-1) }
+        val delete = pill("⌫") { host.backspace() }
+        delete.icon = R.drawable.ic_backspace
+        delete.contentDescription = context.getString(R.string.backspace)
+        delete.repeats = true
+        val clear = pill(context.getString(R.string.clear)) {
+            host.clearClips()
+            post { render() }
+        }
+        listOf(abc, delete, clear).forEach { it.special = true; it.textSizeSp = 15f }
+        controls.place(abc, 1f)
+        controls.place(clear, 2f)
+        controls.place(delete, 1f)
+    }
+
+    private fun renderClipboardSearch() {
+        val total = bodyHeight()
+        val tabH = tabHeight()
+        addSearchRow(true)
+        val rows = compactRows()
+        val keyH = compactRowHeight()
+        val resultsH = total - tabH - rows.size * keyH
+        val container = FrameLayout(context)
+        searchResultsHost = container
+        addView(container, LayoutParams(LayoutParams.MATCH_PARENT, resultsH))
+        populateSearchResults()
+        addCompactKeyboard(rows, keyH)
+    }
+
+    private fun clipboardList(clips: List<String>, emptyText: String?): ScrollView {
         val list = LinearLayout(context)
         list.orientation = VERTICAL
         fun entry(value: String, action: (() -> Unit)?) {
@@ -1157,31 +1552,72 @@ class KeyboardView(context: Context, private val host: KeyboardHost) : LinearLay
             params.setMargins(dp(4), dp(3), dp(4), dp(3))
             list.addView(cell, params)
         }
-        if (clips.isEmpty()) {
-            entry(context.getString(R.string.clipboard_empty), null)
-        }
+        if (clips.isEmpty() && emptyText != null) entry(emptyText, null)
         for (clip in clips) entry(clip) { host.type(clip) }
         val scroller = ScrollView(context)
         scroller.addView(list)
-        addView(scroller, LayoutParams(LayoutParams.MATCH_PARENT, listHeight))
-
-        val controls = row(controlHeight)
-        val abc = pill("ABC") { openPanel(-1) }
-        val delete = pill("⌫") { host.backspace() }
-        delete.icon = R.drawable.ic_backspace
-        delete.contentDescription = context.getString(R.string.backspace)
-        delete.repeats = true
-        val clear = pill(context.getString(R.string.clear)) {
-            host.clearClips()
-            post { render() }
-        }
-        listOf(abc, delete, clear).forEach { it.special = true; it.textSizeSp = 15f }
-        controls.place(abc, 1f)
-        controls.place(clear, 2f)
-        controls.place(delete, 1f)
+        return scroller
     }
 
-    private inner class ItemsAdapter(val items: List<String>, val ascii: Boolean) : BaseAdapter() {
+    private fun mediaCellBackground() = InsetDrawable(
+        GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(palette.keyTop, palette.keyBottom),
+        ).apply {
+            cornerRadius = dp(12).toFloat()
+            setStroke(dp(1), palette.border)
+        },
+        dp(3),
+    )
+
+    private fun chooseMedia(item: MediaItem) {
+        if (prefs.sound) playKeySound(context, AudioManager.FX_KEYPRESS_STANDARD)
+        host.commitMedia(item.asset, item.mime)
+    }
+
+    private inner class MediaAdapter(val items: List<MediaItem>, val isGif: Boolean) : BaseAdapter() {
+        override fun getCount() = items.size
+        override fun getItem(position: Int) = items[position]
+        override fun getItemId(position: Int) = position.toLong()
+
+        // GridView measures its first cell before layout and flags its LayoutParams with
+        // forceAdd so the cell is attached on layout. Rebinding must keep that same
+        // LayoutParams object, or the cell is recycled without ever being attached and
+        // its clicks are lost.
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val item = items[position]
+            val view: View = if (isGif) {
+                val gif = convertView as? GifView ?: GifView(context).apply {
+                    setPadding(dp(7), dp(7), dp(7), dp(7))
+                    background = mediaCellBackground()
+                    layoutParams = AbsListView.LayoutParams(LayoutParams.MATCH_PARENT, dp(56))
+                }
+                gif.setAsset(item.asset)
+                gif.contentDescription = item.label
+                gif.setOnClickListener { chooseMedia(item) }
+                gif
+            } else {
+                val sticker = convertView as? StickerView ?: StickerView(context).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setPadding(dp(7), dp(7), dp(7), dp(7))
+                    background = mediaCellBackground()
+                    layoutParams = AbsListView.LayoutParams(LayoutParams.MATCH_PARENT, dp(56))
+                }
+                sticker.setImageBitmap(StickerImages.load(context, item.asset))
+                sticker.contentDescription = item.label
+                sticker.setOnClickListener { chooseMedia(item) }
+                sticker
+            }
+            return view
+        }
+    }
+
+    private inner class ItemsAdapter(
+        val items: List<String>,
+        val ascii: Boolean,
+        val cellHeight: Int = dp(44),
+        val emojiTextSize: Float = 24f,
+    ) : BaseAdapter() {
         override fun getCount() = items.size
         override fun getItem(position: Int) = items[position]
         override fun getItemId(position: Int) = position.toLong()
@@ -1192,14 +1628,14 @@ class KeyboardView(context: Context, private val host: KeyboardHost) : LinearLay
             val cell = convertView as? android.widget.TextView ?: android.widget.TextView(context).apply {
                 gravity = Gravity.CENTER
                 maxLines = 1
-                textSize = if (ascii) 15f else 24f
+                textSize = if (ascii) 15f else emojiTextSize
                 if (ascii) {
                     setAutoSizeTextTypeUniformWithConfiguration(9, 15, 1, TypedValue.COMPLEX_UNIT_SP)
                     setPadding(dp(8), 0, dp(8), 0)
                 }
                 setTextColor(palette.text)
                 typeface = face
-                layoutParams = AbsListView.LayoutParams(LayoutParams.MATCH_PARENT, dp(44))
+                layoutParams = AbsListView.LayoutParams(LayoutParams.MATCH_PARENT, cellHeight)
             }
             val raw = items[position]
             val toneable = !ascii && EmojiData.hasTones(raw)
@@ -1213,7 +1649,7 @@ class KeyboardView(context: Context, private val host: KeyboardHost) : LinearLay
             } else null)
             cell.isLongClickable = toneable
             if (ascii) {
-                cell.background = android.graphics.drawable.InsetDrawable(
+                cell.background = InsetDrawable(
                     GradientDrawable(
                         GradientDrawable.Orientation.TOP_BOTTOM,
                         intArrayOf(palette.keyTop, palette.keyBottom),

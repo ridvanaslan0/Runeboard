@@ -5,6 +5,7 @@ import com.runeboard.keyboard.core.*
 import com.runeboard.keyboard.engine.Swipe
 import com.runeboard.keyboard.engine.WordContext
 import com.runeboard.keyboard.engine.normalizeWord
+import java.io.File
 import java.util.Locale
 import org.junit.Assert.*
 import org.junit.Test
@@ -293,6 +294,96 @@ class CoreTest {
         assertTrue(EmojiData.ascii.containsAll(required))
         for (c in EmojiData.categories) {
             assertEquals(c.name, c.items.size, c.items.toSet().size)
+        }
+    }
+
+    @Test fun textSearchFoldsCaseDiacriticsAndTurkishLetters() {
+        assertEquals("kirmizi ask", TextSearch.fold("Kırmızı AŞK"))
+        assertEquals("tesekkurler", TextSearch.fold("Teşekkürler"))
+        assertEquals(listOf("kalp", "goz"), TextSearch.tokens("Kalp, göz!"))
+        assertEquals("istanbul", TextSearch.fold("İstanbul"))
+        assertEquals("strasse", TextSearch.fold("Straße"))
+    }
+
+    @Test fun emojiSearchKeyNormalizesVariationSelectorsAndTones() {
+        assertEquals("\uD83D\uDC4B", EmojiData.searchKey("\uD83D\uDC4B~"))
+        assertEquals("\u261D", EmojiData.searchKey("\u261D^"))
+        assertEquals("\u2764", EmojiData.searchKey("\u2764\uFE0F"))
+        assertEquals("\uD83D\uDC4D", EmojiData.searchKey("\uD83D\uDC4D\uD83C\uDFFD"))
+    }
+
+    @Test fun emojiSearchRanksExactThenPrefixAndKeepsOrderOnTies() {
+        val items = listOf("\uD83D\uDC93", "\u2764\uFE0F", "\uD83D\uDE00")
+        val keywords = mapOf(
+            EmojiData.searchKey("\uD83D\uDC93") to listOf("heartbeat"),
+            EmojiData.searchKey("\u2764\uFE0F") to listOf("heart", "love"),
+            EmojiData.searchKey("\uD83D\uDE00") to listOf("grin", "smile", "love"),
+        )
+        assertEquals(listOf("\u2764\uFE0F", "\uD83D\uDC93"), EmojiSearch.filter(items, keywords, "heart"))
+        assertEquals(listOf("\u2764\uFE0F", "\uD83D\uDE00"), EmojiSearch.filter(items, keywords, "love"))
+        assertEquals(items, EmojiSearch.filter(items, keywords, "  "))
+        assertTrue(EmojiSearch.filter(items, keywords, "rocket").isEmpty())
+    }
+
+    @Test fun mediaSearchCombinesDirectTagsWithLocalizedEmojiNames() {
+        val gif = MediaItem("heart_beat", "gifs/heart_beat.gif", "image/gif", "pulsing heart", "heart love pulse", "\u2764\uFE0F")
+        val sticker = MediaItem("cat", "stickers/cat.png", "image/png", "cat face", "cat kitten", "\uD83D\uDC31")
+        val keywords = mapOf(
+            EmojiData.searchKey("\u2764\uFE0F") to listOf("kalp", "sevgi"),
+            EmojiData.searchKey("\uD83D\uDC31") to listOf("kedi"),
+        )
+        val all = listOf(gif, sticker)
+        assertEquals(listOf(gif), MediaSearch.filter(all, "kalp", keywords))
+        assertEquals(listOf(gif), MediaSearch.filter(all, "pulse", keywords))
+        assertEquals(listOf(sticker), MediaSearch.filter(all, "KEDİ", keywords))
+        assertTrue(MediaSearch.filter(all, "roket", keywords).isEmpty())
+    }
+
+    @Test fun clipboardSearchFiltersEveryTokenIgnoringCaseAndMarks() {
+        val clips = listOf("Hello World", "Merhaba dünya", "İstanbul plan", "second hello")
+        assertEquals(listOf("Hello World", "second hello"), TextSearch.filterTexts(clips, "HELLO"))
+        assertEquals(listOf("Merhaba dünya"), TextSearch.filterTexts(clips, "DUNYA"))
+        assertEquals(listOf("İstanbul plan"), TextSearch.filterTexts(clips, "istanbul"))
+        assertEquals(listOf("second hello"), TextSearch.filterTexts(clips, "hello sec"))
+        assertTrue(TextSearch.filterTexts(clips, "hello yok").isEmpty())
+    }
+
+    private fun assetsDir(name: String): File {
+        var dir: File? = File("").absoluteFile
+        while (dir != null) {
+            for (candidate in listOf(File(dir, "app/src/main/assets/$name"), File(dir, "src/main/assets/$name"))) {
+                if (candidate.isDirectory) return candidate
+            }
+            dir = dir.parentFile
+        }
+        throw AssertionError("Could not locate assets/$name")
+    }
+
+    @Test fun everyLanguageShipsAnEmojiKeywordFileInEmojiOrder() {
+        val dir = assetsDir("emoji_search")
+        val expected = EmojiData.allItems.size
+        for (language in Languages.all) {
+            val file = File(dir, "${language.code}.txt")
+            assertTrue("missing keyword file for ${language.code}", file.isFile)
+            val lines = file.readLines(Charsets.UTF_8)
+            assertEquals("line count for ${language.code}", expected, lines.size)
+        }
+        val english = File(dir, "en.txt").readLines(Charsets.UTF_8)
+        val turkish = File(dir, "tr.txt").readLines(Charsets.UTF_8)
+        assertTrue(english.any { it.contains("heart") })
+        assertTrue(turkish.any { it.contains("kalp") })
+        // A language CLDR has no bundle for falls back to the English keywords.
+        assertEquals(english, File(dir, "eo.txt").readLines(Charsets.UTF_8))
+    }
+
+    @Test fun everyCataloguedGifAndStickerFileIsBundled() {
+        val assets = assetsDir("gifs").parentFile!!
+        assertEquals(18, GifData.all.size)
+        assertEquals(24, StickerData.all.size)
+        assertEquals("image/gif", GifData.all.first().mime)
+        assertEquals("image/png", StickerData.all.first().mime)
+        for (item in GifData.all + StickerData.all) {
+            assertTrue("missing ${item.asset}", File(assets, item.asset).isFile)
         }
     }
 }

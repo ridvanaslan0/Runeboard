@@ -188,6 +188,36 @@ license.
   and [SudachiDict](https://github.com/WorksApplications/SudachiDict) (Apache License 2.0), using
   the `reading_form()` of each token and folding katakana to hiragana.
 
+## Emoji search keywords (`app/src/main/assets/emoji_search/`)
+
+These per-language keyword tables let emoji, GIF and sticker search run offline in the
+keyboard's selected language. They are derived from the Unicode CLDR annotation data
+(`cldr-annotations-full`, published in the Unicode CLDR JSON repository), which is distributed
+under the Unicode License V3 reproduced above. The generator is `tools/gen_emoji_search.py`.
+
+There is one file for each of the 83 keyboard languages, with one line per emoji in
+`emoji.txt` order. Keywords are fold-normalized: lowercased, transcribed to NFD, stripped of
+combining marks and punctuation, and split into words. 79 CLDR annotation bundles are used (78
+non-English locales plus English); locales are mapped as `zh_cn→zh`, `zh_tw→zh-Hant`,
+`pt_br→pt`, `tl→fil` and otherwise by their CLDR locale name. Sorani Kurdish `ckb`, Esperanto
+`eo` and Tibetan `bo` have no usable CLDR annotation bundle and use the English table.
+Individual emoji without an annotation in a language also fall back to the English keywords.
+Nothing is downloaded by the app at runtime.
+
+## GIF and sticker artwork (`app/src/main/assets/gifs/`, `app/src/main/assets/stickers/`)
+
+The 18 animated GIFs and 24 stickers are original artwork generated locally by
+`tools/gen_media.py` using Pillow; no downloaded art, fonts or third-party images are included.
+The same script emits the item catalog in `core/MediaData.kt`. The panel icons and the
+black/white/red launcher mark are original vector drawables authored for Runeboard.
+
+## Build-time tools
+
+The generation scripts under `tools/` run on Python 3. Pillow is used by `gen_media.py` to draw
+the GIF and sticker art (HPND License); `gen_emoji_search.py` fetches Unicode CLDR annotations
+at generation time only (Unicode License V3 above). None of these tools is shipped in the APK,
+and the app itself has no runtime dependency on them.
+
 ## Glide typing (`engine/Swipe.kt`)
 
 The path decoder is an independent Kotlin implementation written for this project. It uses

@@ -59,6 +59,9 @@ class RuneKeyView(
     var repeats = false
     /** Acts as soon as the finger lands, not when it lifts. */
     var immediate = false
+    /** Inset of the drawn tile inside its touch cell; compact keys use smaller values. */
+    var insetX = 2.5f
+    var insetY = 5.5f
     var onPress: () -> Unit = {}
     var onHold: (() -> Unit)? = null
     /** Told when a finger goes down on the key (true) and leaves it (false). */
@@ -93,8 +96,8 @@ class RuneKeyView(
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        val x = if (flat) 0f else 2.5f * density
-        val y = if (flat) 0f else 5.5f * density
+        val x = if (flat) 0f else insetX * density
+        val y = if (flat) 0f else insetY * density
         rect.set(x, y, w - x, h - y)
         rebuildShader()
     }
@@ -167,7 +170,7 @@ class RuneKeyView(
         }
         val image = drawable
         if (image != null) {
-            val half = (minOf(11 * density, rect.width() * 0.36f)).toInt()
+            val half = minOf(11 * density, rect.width() * 0.36f, rect.height() * 0.36f).toInt()
             val x = rect.centerX().toInt()
             val y = rect.centerY().toInt()
             image.setBounds(x - half, y - half, x + half, y + half)
