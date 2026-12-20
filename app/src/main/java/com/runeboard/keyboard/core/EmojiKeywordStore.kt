@@ -25,6 +25,13 @@ object EmojiKeywordStore {
         return table
     }
 
+    /** Drops the loaded table when the system needs memory; it is read again on next use. */
+    @Synchronized
+    fun trim() {
+        cachedLanguage = null
+        cached = emptyMap()
+    }
+
     private fun buildMap(items: List<String>, lines: List<String>): Map<String, List<String>> {
         val table = HashMap<String, List<String>>(items.size)
         items.forEachIndexed { index, item ->

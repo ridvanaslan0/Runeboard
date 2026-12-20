@@ -16,6 +16,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.animation.DecelerateInterpolator
+import kotlin.math.abs
 
 /**
  * One glass capsule. The view fills its whole cell and draws the pill inset,
@@ -64,6 +65,14 @@ class RuneKeyView(
     var insetY = 5.5f
     var onPress: () -> Unit = {}
     var onHold: (() -> Unit)? = null
+    /**
+     * A held key that follows the finger instead of cancelling when it leaves its cell.
+     * [onHoldMove] gets the movement since the last call; [onHoldRelease] gets true when
+     * the finger moved while the key was held.
+     */
+    var dragOnHold = false
+    var onHoldMove: ((Float, Float) -> Unit)? = null
+    var onHoldRelease: ((Boolean) -> Unit)? = null
     /** Told when a finger goes down on the key (true) and leaves it (false). */
     var onPreview: ((Boolean) -> Unit)? = null
 
@@ -76,6 +85,10 @@ class RuneKeyView(
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = density }
     private var held = false
+    private var moved = false
+    private var lastX = 0f
+    private var lastY = 0f
+    private var dragX = 0f
 
     private val repeater = object : Runnable {
         override fun run() {
@@ -106,15 +119,19 @@ class RuneKeyView(
         if (rect.isEmpty) return
         if (clear && !accented) {
             // One even, see-through tint; function keys are a little fainter.
-            val alpha = if (special) 0x4D else 0x73
+            val base = if (special) 0x4D else 0x73
+            val alpha = base * palette.keyAlpha / 255
             val dark = Color.red(palette.text) > 128
             fill.shader = null
             fill.color = Color.argb(if (dark) alpha / 3 else alpha, 255, 255, 255)
             return
         }
         fill.color = Color.BLACK
-        val top = if (accented) palette.accent else if (special) palette.specialTop else palette.keyTop
-        val bottom = if (accented) palette.accent else if (special) palette.specialBottom else palette.keyBottom
+        val rawTop = if (accented) palette.accent else if (special) palette.specialTop else palette.keyTop
+        val rawBottom = if (accented) palette.accent else if (special) palette.specialBottom else palette.keyBottom
+        // The user-chosen key transparency applies to key tiles, not to the accent key.
+        val top = if (accented) rawTop else faded(rawTop)
+        val bottom = if (accented) rawBottom else faded(rawBottom)
         // Clearer through the middle than at the edges, like a thick drop of glass.
         val middle = if (accented) top else bottom and 0x00FFFFFF or ((bottom ushr 24) * 7 / 8 shl 24)
         fill.shader = LinearGradient(
@@ -127,6 +144,13 @@ class RuneKeyView(
             intArrayOf(0x80FFFFFF.toInt(), 0x24FFFFFF, 0x1AFFFFFF, 0x4DFFFFFF),
             floatArrayOf(0f, 0.35f, 0.65f, 1f), Shader.TileMode.CLAMP,
         )
+    }
+
+    /** Multiplies a colour's alpha by the palette's key transparency setting. */
+    private fun faded(color: Int): Int {
+        if (palette.keyAlpha >= 255) return color
+        val alpha = (color ushr 24) * palette.keyAlpha / 255
+        return (color and 0x00FFFFFF) or (alpha shl 24)
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -192,6 +216,10 @@ class RuneKeyView(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 held = false
+                moved = false
+                dragX = 0f
+                lastX = event.x
+                lastY = event.y
                 isPressed = true
                 invalidate()
                 animate().scaleX(0.94f).scaleY(0.94f).setDuration(70).setInterpolator(ease).start()
@@ -205,17 +233,53 @@ class RuneKeyView(
                 if (immediate) performClick() else waiting = this
             }
             MotionEvent.ACTION_MOVE -> {
-                val slop = ViewConfiguration.get(context).scaledTouchSlop
-                if (event.x < -slop || event.y < -slop || event.x > width + slop || event.y > height + slop) release()
+                if (dragOnHold) {
+                    val dx = event.x - lastX
+                    val dy = event.y - lastY
+                    lastX = event.x
+                    lastY = event.y
+                    if (held || repeats) {
+                        if (moved) {
+                            onHoldMove?.invoke(dx, dy)
+                        } else {
+                            dragX += dx
+                            if (abs(dragX) > ViewConfiguration.get(context).scaledTouchSlop) {
+                                moved = true
+                                // A swipe takes over from single-character delete repeats.
+                                if (repeats) removeCallbacks(repeater)
+                                onHoldMove?.invoke(dragX, dy)
+                            }
+                        }
+                    }
+                } else {
+                    val slop = ViewConfiguration.get(context).scaledTouchSlop
+                    if (event.x < -slop || event.y < -slop || event.x > width + slop || event.y > height + slop) release()
+                }
             }
             MotionEvent.ACTION_UP -> {
-                val click = isPressed && !held && !immediate
-                release()
-                if (click) performClick()
+                if (dragOnHold && (held || (repeats && moved))) {
+                    val wasMoved = moved
+                    release()
+                    onHoldRelease?.invoke(wasMoved)
+                } else {
+                    val click = isPressed && !held && !immediate
+                    release()
+                    if (click) performClick()
+                }
             }
-            MotionEvent.ACTION_CANCEL -> release()
+            MotionEvent.ACTION_CANCEL -> {
+                val wasHeld = dragOnHold && (held || (repeats && moved))
+                release()
+                if (wasHeld) onHoldRelease?.invoke(true)
+            }
         }
         return true
+    }
+
+    /** Ends a press without a click, for a hold that opened another surface. */
+    fun cancelPress() {
+        held = true
+        release()
     }
 
     private fun flush() {

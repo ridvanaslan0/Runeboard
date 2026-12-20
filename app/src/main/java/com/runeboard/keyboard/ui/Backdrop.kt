@@ -39,13 +39,23 @@ object Backdrop {
                 val scale = minOf(1f, width.toFloat() / maxOf(photo.width, photo.height))
                 val small = Bitmap.createScaledBitmap(
                     photo, maxOf(1, (photo.width * scale).toInt()), maxOf(1, (photo.height * scale).toInt()), true)
-                blur(small, intArrayOf(0, 2, 2, 3)[step])
+                val result = blur(small, intArrayOf(0, 2, 2, 3)[step])
+                // The full-size photo is not needed once the small blurred copy exists.
+                if (small !== photo) photo.recycle()
+                small.recycle()
+                result
             } else {
                 blur(colors(night), intArrayOf(0, 3, 8, 12)[step])
             }
             cacheKey = key
         }
         return cache
+    }
+
+    /** Lets the cached copy be collected when the system asks for memory; views keep their own reference. */
+    fun trim() {
+        cacheKey = ""
+        cache = null
     }
 
     /** Returns false if the picture could not be read. */

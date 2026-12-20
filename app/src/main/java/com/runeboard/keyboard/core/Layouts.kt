@@ -5,7 +5,7 @@ enum class Page { LETTERS, NUMBERS, SYMBOLS, NUMPAD }
 
 enum class FieldKind { TEXT, EMAIL, URI, PASSWORD, NUMBER }
 
-enum class Code { TEXT, SHIFT, BACKSPACE, SPACE, ENTER, EMOJI, TO_LETTERS, TO_NUMBERS, TO_SYMBOLS, GAP }
+enum class Code { TEXT, SHIFT, BACKSPACE, SPACE, ENTER, EMOJI, QUICK, TO_LETTERS, TO_NUMBERS, TO_SYMBOLS, GAP }
 
 /**
  * Letter arrangements. The first twelve keep their original preferences indexes so an
@@ -89,6 +89,8 @@ object Layouts {
     private fun chars(labels: List<String>) = labels.map { Key(Code.TEXT, it) }
     private val backspace = Key(Code.BACKSPACE, "⌫", 1.5f)
     private val shiftKey = Key(Code.SHIFT, "⇧", 1.5f)
+    /** The small key left of the space bar; the keyboard replaces it with the saved choice. */
+    val quickKey = Key(Code.EMOJI, "☺", 1.2f)
 
     /** Letter rows plus the bottom row. Some scripts need four or five letter rows. */
     fun letterRowCount(layout: KeyboardLayout): Int = LayoutBoards.of(layout).rows.size + 1
@@ -99,10 +101,11 @@ object Layouts {
         numberRow: Boolean = false,
         layout: KeyboardLayout = KeyboardLayout.QWERTY,
         language: Language = Languages.of("en"),
+        quick: Key = quickKey,
     ): List<List<Key>> = when (page) {
         Page.LETTERS -> listOfNotNull(
             if (numberRow) digits(language) else null,
-        ) + letterRows(layout, kind, language)
+        ) + letterRows(layout, kind, language, quick)
         Page.NUMBERS -> listOf(
             chars("1234567890"),
             chars("-/:;()$&@\""),
@@ -153,6 +156,7 @@ object Layouts {
         layout: KeyboardLayout,
         kind: FieldKind,
         language: Language,
+        quick: Key,
     ): List<List<Key>> {
         val board = LayoutBoards.of(layout)
         val rows = if (language.rtl) board.rows.map { it.reversed() } else board.rows
@@ -178,10 +182,11 @@ object Layouts {
                 }
                 if (side != null) add(side)
             }
-        } + listOf(bottom(Key(Code.TO_NUMBERS, "123", 1.4f), kind, language))
+        } + listOf(bottom(Key(Code.TO_NUMBERS, "123", 1.4f), kind, language, quick))
     }
 
-    private fun bottom(toggle: Key, kind: FieldKind, language: Language): List<Key> {
+    /** [quick] is the small key left of the space bar; other pages keep the emoji key. */
+    private fun bottom(toggle: Key, kind: FieldKind, language: Language, quick: Key = quickKey): List<Key> {
         val extra = when (kind) {
             FieldKind.EMAIL -> Key(Code.TEXT, "@")
             FieldKind.URI -> Key(Code.TEXT, "/")
@@ -189,7 +194,7 @@ object Layouts {
         }
         return listOfNotNull(
             toggle.copy(weight = 1.5f),
-            Key(Code.EMOJI, "☺", 1.2f),
+            quick,
             extra,
             Key(Code.SPACE, "space", if (extra == null) 4.8f else 3.8f),
             Key(Code.TEXT, language.period),

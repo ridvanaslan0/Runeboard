@@ -81,7 +81,8 @@ class CoreTest {
 
     @Test fun eachLanguageDefaultsToItsNativeBoard() {
         assertEquals(KeyboardLayout.TURKISH_Q, Languages.of("tr").defaultLayout)
-        assertEquals(KeyboardLayout.F, Languages.of("tr").layouts[1])
+        assertEquals(KeyboardLayout.QWERTY, Languages.of("tr").layouts[1])
+        assertEquals(KeyboardLayout.F, Languages.of("tr").layouts[2])
         assertEquals(KeyboardLayout.AZERTY, Languages.of("fr").defaultLayout)
         assertEquals(KeyboardLayout.QWERTZ, Languages.of("de").defaultLayout)
         assertEquals(KeyboardLayout.QWERTZ, Languages.of("cs").defaultLayout)
@@ -217,6 +218,48 @@ class CoreTest {
         assertEquals(listOf("c", "a"), h.items)
         h.clear("c"); h.add("c")
         assertTrue(h.items.isEmpty())
+    }
+
+    @Test fun toolbarLayoutKeepsSettingsLastAndRoundTrips() {
+        assertEquals(ToolbarLayout.all, ToolbarLayout.decode(""))
+        val saved = ToolbarLayout.encode(listOf("emoji", "voice", "emoji"))
+        assertEquals("emoji,voice,settings", saved)
+        assertEquals(listOf("emoji", "voice", "settings"), ToolbarLayout.decode(saved))
+        // Unknown names are ignored and Settings is forced to the end.
+        assertEquals(listOf("clipboard", "settings"), ToolbarLayout.decode("settings,clipboard,bogus"))
+        assertEquals("settings", ToolbarLayout.encode(emptyList()))
+        assertEquals(listOf("settings"), ToolbarLayout.decode("settings"))
+    }
+
+    @Test fun editHistoryUndoesAndRedoesTypedRuns() {
+        val h = EditHistory()
+        h.record("", "a"); h.record("", "b")
+        assertEquals("ab", h.takeUndo()!!.inserted)
+        assertEquals(TextEdit("", "ab"), h.takeRedo())
+        assertTrue(!h.canRedo)
+        h.record("x", "y")
+        assertEquals(TextEdit("x", "y"), h.takeUndo())
+        assertEquals(TextEdit("", "ab"), h.takeUndo())
+        h.record("c", "d")
+        assertEquals(TextEdit("c", "d"), h.takeUndo())
+        assertTrue(!h.canRedo.not())
+        assertEquals(TextEdit("c", "d"), h.takeRedo())
+        h.clear()
+        assertTrue(!h.canUndo && !h.canRedo)
+    }
+
+    @Test fun clipPinSurvivesClearAndStaysOnTop() {
+        val h = ClipHistory(limit = 2)
+        h.add("a"); h.add("b"); h.togglePin("a")
+        assertEquals(listOf("a", "b"), h.items)
+        h.clear("b")
+        assertEquals(listOf("a"), h.items)
+        // "b" was just cleared, so the same clipboard text is not readded.
+        h.add("b"); h.add("c")
+        assertEquals(listOf("a", "c"), h.items)
+        h.togglePin("a")
+        assertTrue(!h.isPinned("a") && !h.isPinned("c"))
+        assertEquals(listOf("a", "c"), h.items)
     }
 
     @Test fun emojiListHasFlagsAndSkinTones() {

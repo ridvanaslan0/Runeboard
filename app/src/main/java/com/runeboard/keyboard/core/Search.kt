@@ -119,6 +119,21 @@ object MediaSearch {
         return words.toList()
     }
 
+    // Keyword lists are rebuilt only when the catalogue or the language table changes,
+    // not on every typed letter; the panel calls filter once per keystroke.
+    private var cachedItems: List<MediaItem>? = null
+    private var cachedKeywords: Map<String, List<String>>? = null
+    private var cachedEntries: List<Entry> = emptyList()
+
+    private fun entriesFor(items: List<MediaItem>, emojiKeywords: Map<String, List<String>>): List<Entry> {
+        if (items === cachedItems && emojiKeywords === cachedKeywords) return cachedEntries
+        val entries = items.map { Entry(it, keywordsFor(it, emojiKeywords)) }
+        cachedItems = items
+        cachedKeywords = emojiKeywords
+        cachedEntries = entries
+        return entries
+    }
+
     fun filter(
         items: List<MediaItem>,
         query: String,
@@ -126,7 +141,7 @@ object MediaSearch {
     ): List<MediaItem> {
         val tokens = TextSearch.tokens(query)
         if (tokens.isEmpty()) return items
-        val entries = items.map { Entry(it, keywordsFor(it, emojiKeywords)) }
+        val entries = entriesFor(items, emojiKeywords)
         return entries.withIndex()
             .mapNotNull { (index, entry) ->
                 val score = TextSearch.score(entry.words, tokens) ?: return@mapNotNull null

@@ -6,6 +6,8 @@ import android.os.Handler
 import android.os.Looper
 import com.runeboard.keyboard.core.Languages
 import com.runeboard.keyboard.core.LayoutBoards
+import com.runeboard.keyboard.engine.swipe.SwipeEngine
+import com.runeboard.keyboard.engine.swipe.TouchKey
 import com.runeboard.keyboard.ui.Prefs
 import java.util.Locale
 
@@ -73,6 +75,69 @@ class TypingEngine(private val context: Context, private val prefs: Prefs) {
             for (word in dictionary.swipe(pattern, 5, folds)) out += word
             val result = out.take(5).toList()
             handler.post { if (request == id) callback(result) }
+        }
+    }
+
+    /**
+     * Decodes a glide path with the swipe engine: board keys and the raw finger trail go in,
+     * ranked words come out. Words the user pinned that the trail crosses first, then the
+     * beam search. If the engine finds nothing, the letter-crossing matcher still runs, so a
+     * swipe is never lost.
+     */
+    fun swipePath(
+        keys: List<TouchKey>,
+        points: FloatArray,
+        previousRaw: String,
+        crossed: String,
+        callback: (List<String>) -> Unit,
+    ) {
+        val id = ++request
+        val language = language
+        val configured = configured
+        if (!configured.glide) {
+            handler.post { if (request == id) callback(emptyList()) }
+            return
+        }
+        val script = configured.script
+        val previous = normalizeWord(previousRaw, locale)
+        TypingEngines.submit {
+            val dictionary = TypingEngines.dictionary(appContext, language)
+            val personal = PersonalStore.get(appContext)
+            val folds = shiftedFolds(language)
+            val pattern = Swipe.normalize(crossed, script).take(96)
+            val out = LinkedHashSet<String>()
+            if (pattern.length >= 2) {
+                for (word in personal.userWords()) {
+                    if (Swipe.cost(pattern, Swipe.normalize(word, script), folds) == 0) out += word
+                }
+            }
+            if (!prefs.swipeShape) {
+                // The old matcher: only the letters the trail crossed, in order.
+                if (pattern.length >= 2) {
+                    for (word in dictionary.swipe(pattern, 5, folds)) out += word
+                }
+                val plain = out.take(5).toList()
+                handler.post { if (request == id) callback(plain) }
+                return@submit
+            }
+            val near = personal.nextWords(previous, 24)
+            val result = SwipeEngine.decode(
+                raw = keys,
+                points = points,
+                script = script,
+                trie = dictionary.swipeTrie(),
+                limit = 5,
+                context = { word ->
+                    val index = near.indexOf(word)
+                    if (index < 0) 0f else 0.9f - 0.03f * index
+                },
+            )
+            out += result.words
+            if (out.isEmpty() && pattern.length >= 2) {
+                for (word in dictionary.swipe(pattern, 5, folds)) out += word
+            }
+            val words = out.take(5).toList()
+            handler.post { if (request == id) callback(words) }
         }
     }
 

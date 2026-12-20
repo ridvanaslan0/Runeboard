@@ -2,6 +2,7 @@
 package com.runeboard.keyboard.engine
 
 import com.runeboard.keyboard.core.Script
+import com.runeboard.keyboard.engine.swipe.SwipeTrie
 import kotlin.math.abs
 
 /**
@@ -23,6 +24,10 @@ class WordList private constructor(
     private val common: List<String>,
 ) {
     class Hit(val word: String, val distance: Int, val frequency: Int)
+
+    /** Built on first use and dropped with the dictionary; it costs a couple of megabytes. */
+    @Volatile
+    private var trie: SwipeTrie? = null
 
     companion object {
         /** Queries and index entries share the same edit distance limit. */
@@ -125,6 +130,17 @@ class WordList private constructor(
 
     /** The most frequent words, used as fallback next-word suggestions. */
     fun common(limit: Int): List<String> = common.take(limit)
+
+    /**
+     * The word list as a trie the swipe beam search walks. Spellings are the normalized keys
+     * built above, so accented, final-form and marked words are reachable on their plain keys.
+     */
+    fun swipeTrie(): SwipeTrie {
+        trie?.let { return it }
+        val built = SwipeTrie.build(words, keys, freqs)
+        trie = built
+        return built
+    }
 
     /**
      * Words that the [pattern] from a glide over the keys spells, best first. Candidates

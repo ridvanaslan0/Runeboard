@@ -41,7 +41,7 @@ data class Language(
  * top-25k lists and OPUS Wikimedia/CC corpora, lowercased and filtered to the native
  * script. Every language has an offline word list and glide typing; Chinese and Japanese
  * add reading indexes so pinyin and kana paths can find hanzi and kanji spellings. No
- * download and no network permission are needed at runtime.
+ * download or network access is needed for dictionaries or typing at runtime.
  */
 object Languages {
     val all = listOf(
@@ -818,7 +818,7 @@ object Languages {
             native = "Türkçe",
             locale = "tr",
             hold = mapOf("c" to "ç", "g" to "ğ", "i" to "ı", "o" to "ö", "s" to "ş", "u" to "ü"),
-            layouts = listOf(KeyboardLayout.TURKISH_Q, KeyboardLayout.F),
+            layouts = listOf(KeyboardLayout.TURKISH_Q, KeyboardLayout.QWERTY, KeyboardLayout.F),
         ),
         Language(
             code = "uk",

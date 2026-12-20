@@ -9,6 +9,9 @@ import android.graphics.Color
  * One set of colour tokens for the keyboard and the settings screen. Light and dark
  * share the same roles so both surfaces stay readable over any background. The palette
  * follows the Runeboard mark: black, white tiles and a single strong red accent.
+ *
+ * [keyAlpha] is the key transparency multiplier: 255 keeps the designed key opacity,
+ * lower values make key tiles more see-through.
  */
 data class Palette(
     val backgroundTop: Int, val backgroundBottom: Int,
@@ -19,9 +22,63 @@ data class Palette(
     /** Opaque card and input surfaces for the settings screen. */
     val surface: Int, val surfaceMuted: Int, val muted: Int, val shadow: Int,
     val success: Int, val warning: Int, val danger: Int,
+    val keyAlpha: Int = 255,
 ) {
     /** True when [text] is light, i.e. this is the dark palette. */
     val night: Boolean get() = Color.red(text) > 150
+
+    /** Replaces one token by name; unknown names leave this palette unchanged. */
+    fun with(token: String, color: Int): Palette = when (token) {
+        "backgroundTop" -> copy(backgroundTop = color)
+        "backgroundBottom" -> copy(backgroundBottom = color)
+        "keyTop" -> copy(keyTop = color)
+        "keyBottom" -> copy(keyBottom = color)
+        "specialTop" -> copy(specialTop = color)
+        "specialBottom" -> copy(specialBottom = color)
+        "pressed" -> copy(pressed = color)
+        "border" -> copy(border = color)
+        "highlight" -> copy(highlight = color)
+        "text" -> copy(text = color)
+        "accent" -> copy(accent = color)
+        "onAccent" -> copy(onAccent = color)
+        "surface" -> copy(surface = color)
+        "surfaceMuted" -> copy(surfaceMuted = color)
+        "muted" -> copy(muted = color)
+        "shadow" -> copy(shadow = color)
+        "success" -> copy(success = color)
+        "warning" -> copy(warning = color)
+        "danger" -> copy(danger = color)
+        else -> this
+    }
+
+    /** The colour this palette currently uses for [token]. */
+    fun colorOf(token: String): Int = when (token) {
+        "backgroundTop" -> backgroundTop
+        "backgroundBottom" -> backgroundBottom
+        "keyTop" -> keyTop
+        "keyBottom" -> keyBottom
+        "specialTop" -> specialTop
+        "specialBottom" -> specialBottom
+        "pressed" -> pressed
+        "border" -> border
+        "highlight" -> highlight
+        "text" -> text
+        "accent" -> accent
+        "onAccent" -> onAccent
+        "surface" -> surface
+        "surfaceMuted" -> surfaceMuted
+        "muted" -> muted
+        "shadow" -> shadow
+        "success" -> success
+        "warning" -> warning
+        "danger" -> danger
+        else -> text
+    }
+
+    /** Applies theme colour overrides and the key transparency multiplier. */
+    fun customized(colors: Map<String, Int>, keyAlpha: Int): Palette =
+        colors.entries.fold(this) { acc, entry -> acc.with(entry.key, entry.value) }
+            .copy(keyAlpha = keyAlpha.coerceIn(0, 255))
 
     companion object {
         private fun c(v: Long) = v.toInt()
@@ -49,10 +106,16 @@ data class Palette(
             danger = c(0xFFFF6B72),
         )
 
-        fun of(context: Context, theme: Int): Palette {
+        fun of(
+            context: Context,
+            theme: Int,
+            colors: Map<String, Int> = emptyMap(),
+            keyAlpha: Int = 255,
+        ): Palette {
             val night = context.resources.configuration.uiMode and
                 Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-            return if (theme == 2 || (theme == 0 && night)) dark else light
+            val base = if (theme == 2 || (theme == 0 && night)) dark else light
+            return if (colors.isEmpty() && keyAlpha == 255) base else base.customized(colors, keyAlpha)
         }
     }
 }

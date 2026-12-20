@@ -1,7 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- No INTERNET permission: typed text cannot leave the device through this app. -->
+    <!--
+        INTERNET is used for optional GIPHY GIF/sticker trending and search when configured
+        and for the Translate panel, which sends only the text in its own box to the free
+        MyMemory API; typed text, clipboard history and dictionaries stay local. Without a
+        GIPHY proxy URL or key the GIF/sticker panels stay on the bundled artwork.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Voice typing: used only while the microphone button is listening. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application
         android:allowBackup="false"
@@ -9,6 +17,11 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
+
+        <activity
+            android:name=".ui.WizardActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".ui.SettingsActivity"
@@ -34,7 +47,7 @@
                 android:resource="@xml/method" />
         </service>
 
-        <!-- Serves bundled GIF and sticker files to apps that accept rich content. -->
+        <!-- Serves bundled GIF/sticker assets and cached GIPHY files to apps that accept rich content. -->
         <provider
             android:name=".ime.MediaProvider"
             android:authorities="${applicationId}.media"

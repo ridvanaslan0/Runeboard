@@ -202,21 +202,41 @@ non-English locales plus English); locales are mapped as `zh_cn→zh`, `zh_tw→
 `pt_br→pt`, `tl→fil` and otherwise by their CLDR locale name. Sorani Kurdish `ckb`, Esperanto
 `eo` and Tibetan `bo` have no usable CLDR annotation bundle and use the English table.
 Individual emoji without an annotation in a language also fall back to the English keywords.
-Nothing is downloaded by the app at runtime.
+These keyword tables are bundled in the APK and are never downloaded at runtime.
 
 ## GIF and sticker artwork (`app/src/main/assets/gifs/`, `app/src/main/assets/stickers/`)
 
 The 18 animated GIFs and 24 stickers are original artwork generated locally by
 `tools/gen_media.py` using Pillow; no downloaded art, fonts or third-party images are included.
 The same script emits the item catalog in `core/MediaData.kt`. The panel icons and the
-black/white/red launcher mark are original vector drawables authored for Runeboard.
+black/white/red launcher mark are original vector drawables authored for Runeboard. This
+bundled set remains the offline fallback when GIPHY is not configured or unreachable.
+
+## GIPHY API and attribution marks
+
+The optional online GIF and sticker panels use the GIPHY API (`https://api.giphy.com`).
+GIPHY and the GIPHY logo are trademarks of GIPHY, Inc. The panels display the official
+"Powered by GIPHY" attribution marks from GIPHY's Attribution Marks kit, unmodified:
+`app/src/main/res/drawable-nodpi/ic_powered_by_giphy_light.png` is
+`Static Logos/Small/Light Backgrounds/PoweredBy_200px-White_HorizLogo.png` and
+`ic_powered_by_giphy_dark.png` is
+`Static Logos/Small/Dark Backgrounds/PoweredBy_200px-Black_HorizLogo.png`.
+The marks are used solely to attribute GIPHY as required by GIPHY's API Terms of Service and
+attribution guidelines; they are not covered by this project's MIT License. Runeboard is not
+affiliated with or endorsed by GIPHY. Search results and media returned by the API belong to
+their respective owners and are fetched at runtime only when the user opens the GIF/sticker
+panel or searches; no GIPHY content, result list or API key is bundled in the APK. The app
+calls the trending and search endpoints through an optional proxy (`proxy/`) that keeps the
+API key on the server, and deliberately does not send GIPHY's optional analytics pingbacks.
 
 ## Build-time tools
 
 The generation scripts under `tools/` run on Python 3. Pillow is used by `gen_media.py` to draw
 the GIF and sticker art (HPND License); `gen_emoji_search.py` fetches Unicode CLDR annotations
-at generation time only (Unicode License V3 above). None of these tools is shipped in the APK,
-and the app itself has no runtime dependency on them.
+at generation time only (Unicode License V3 above). JVM unit tests use `org.json:json`
+(JSON License) to parse sample API responses on the host; it is a `testImplementation`
+dependency and is not shipped in the APK (Android provides `org.json` at runtime). None of
+these tools is shipped in the APK, and the app itself has no runtime dependency on them.
 
 ## Glide typing (`engine/Swipe.kt`)
 

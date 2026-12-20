@@ -68,6 +68,11 @@ object TypingEngines {
         return out
     }
 
+    /** Frees the dictionaries when the system needs memory; they are rebuilt on next use. */
+    fun trim() {
+        synchronized(lock) { dictionaries.clear() }
+    }
+
     /** The dictionary if it is already loaded; never blocks. Safe from the main thread. */
     fun loaded(language: String): WordList? = synchronized(lock) { dictionaries[language] }
 }
