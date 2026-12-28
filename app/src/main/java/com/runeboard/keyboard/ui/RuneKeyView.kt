@@ -49,6 +49,9 @@ class RuneKeyView(
     var shape = 0
     var clear = false
         set(v) { field = v; rebuildShader(); invalidate() }
+    /** No tile at all: only the letter sits on the background; a press shows a soft mark. */
+    var borderless = false
+        set(v) { field = v; invalidate() }
     /** An AudioManager key effect, or null for silence. */
     var sound: Int? = null
     var typeface: Typeface? = null
@@ -109,8 +112,8 @@ class RuneKeyView(
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        val x = if (flat) 0f else insetX * density
-        val y = if (flat) 0f else insetY * density
+        val x = if (flat || borderless) 0f else insetX * density
+        val y = if (flat || borderless) 0f else insetY * density
         rect.set(x, y, w - x, h - y)
         rebuildShader()
     }
@@ -164,13 +167,16 @@ class RuneKeyView(
             line.color = palette.highlight
             canvas.drawRoundRect(mark, pillRadius, pillRadius, line)
         }
-        if (!flat) {
+        if (!flat && !borderless) {
             if (!clear && !isPressed) {
                 // A diffuse drop shadow lifts the key off the background.
                 val lift = 2.2f * density
                 shadow.color = palette.shadow
                 canvas.drawRoundRect(rect.left + density, rect.top + lift, rect.right - density, rect.bottom + lift, radius, radius, shadow)
             }
+            canvas.drawRoundRect(rect, radius, radius, fill)
+        } else if (borderless && accented) {
+            // The action key keeps its colour so it is easy to find, but has no rim.
             canvas.drawRoundRect(rect, radius, radius, fill)
         }
         if (isPressed) {
@@ -179,12 +185,16 @@ class RuneKeyView(
             if (flat) {
                 mark.set(rect.left + 2 * density, rect.top + 4 * density, rect.right - 2 * density, rect.bottom - 4 * density)
                 canvas.drawRoundRect(mark, keyRadius(shape, mark.width(), mark.height(), density), keyRadius(shape, mark.width(), mark.height(), density), line)
+            } else if (borderless) {
+                // Only a soft translucent mark under the finger.
+                mark.set(rect.left + density, rect.top + 3 * density, rect.right - density, rect.bottom - 3 * density)
+                canvas.drawRoundRect(mark, keyRadius(shape, mark.width(), mark.height(), density), keyRadius(shape, mark.width(), mark.height(), density), line)
             } else {
                 canvas.drawRoundRect(rect, radius, radius, line)
             }
             line.style = Paint.Style.STROKE
         }
-        if (!flat && !clear) {
+        if (!flat && !clear && !borderless) {
             canvas.drawRoundRect(rect, radius, radius, rim)
         }
         val tint = when {
@@ -204,7 +214,8 @@ class RuneKeyView(
         }
 
         text.color = tint
-        text.textSize = textSizeSp * density
+        // A borderless key has the room of its whole cell, so the letter can be a little larger.
+        text.textSize = textSizeSp * density * (if (borderless) 1.06f else 1f)
         val room = rect.width() - 12 * density
         val width = text.measureText(label)
         if (width > room && width > 0) text.textSize *= room / width

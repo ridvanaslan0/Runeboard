@@ -38,6 +38,7 @@ import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import com.runeboard.keyboard.BuildConfig
 import com.runeboard.keyboard.R
 import com.runeboard.keyboard.core.Languages
 import com.runeboard.keyboard.core.ThemeCodec
@@ -85,18 +86,23 @@ class SettingsActivity : Activity() {
         }
         palette = Palette.of(this, prefs.theme, prefs.colorOverrides(), prefs.keyAlpha)
 
-        val root = ScrollView(this).apply {
-            isFillViewport = true
+        // One page, a bottom bar and a scrolling column: the bar jumps to each part.
+        val root = FrameLayout(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(palette.backgroundTop, palette.backgroundBottom),
             )
         }
+        val scroller = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+        }
+        root.addView(scroller, FrameLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT))
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(40))
+            setPadding(dp(20), dp(18), dp(20), dp(112))
         }
-        root.addView(column, FrameLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        scroller.addView(column, FrameLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         // Hero: rounded brand mark, app name and a live setup-status chip.
         val hero = LinearLayout(this).apply {
@@ -143,6 +149,7 @@ class SettingsActivity : Activity() {
         })
 
         // Setup steps in one friendly card.
+        section(column, R.string.setup_title)
         val setup = card(padding = 14)
         setup.addView(primaryButton(getString(R.string.enable_in_settings)) {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
@@ -176,7 +183,7 @@ class SettingsActivity : Activity() {
         column.addView(fields, cardParams(top = 0))
 
         // Language and layout.
-        section(column, R.string.language_layout)
+        val typingAnchor = section(column, R.string.language_layout)
         val languageCard = card()
         val language = Languages.of(prefs.language)
         rows(
@@ -270,10 +277,17 @@ class SettingsActivity : Activity() {
             getString(R.string.font_mono), getString(R.string.font_casual),
             getString(R.string.font_cursive),
         ) + if (importedFont) listOf(getString(R.string.font_imported)) else emptyList()
-        section(column, R.string.appearance)
+        val lookAnchor = section(column, R.string.appearance)
         val lookCard = card()
         rows(
             lookCard,
+            choiceRow(
+                getString(R.string.interface_style),
+                listOf(getString(R.string.style_liquid_glass), getString(R.string.style_material)),
+                { prefs.surfaceStyle },
+                { prefs.surfaceStyle = it },
+                { recreate() },
+            ),
             choiceRow(
                 getString(R.string.theme),
                 listOf(getString(R.string.theme_system), getString(R.string.theme_light), getString(R.string.theme_dark)),
@@ -298,9 +312,12 @@ class SettingsActivity : Activity() {
             ),
             choiceRow(
                 getString(R.string.key_style),
-                listOf(getString(R.string.style_glass), getString(R.string.style_clear)),
-                { if (prefs.clearKeys) 1 else 0 },
-                { prefs.clearKeys = it == 1 },
+                listOf(getString(R.string.style_glass), getString(R.string.style_clear), getString(R.string.style_borderless)),
+                { if (prefs.borderless) 2 else if (prefs.clearKeys) 1 else 0 },
+                {
+                    prefs.borderless = it == 2
+                    prefs.clearKeys = it != 0
+                },
                 { buildPreview() },
             ),
             choiceRow(
@@ -415,12 +432,133 @@ class SettingsActivity : Activity() {
         })
         buildPreview()
 
+        // About: version and what the engine does with the text.
+        val aboutAnchor = section(column, R.string.nav_about)
+        val aboutCard = card()
+        aboutCard.addView(row {
+            addView(text(getString(R.string.app_name), 15.5f, palette.text, medium),
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(text(getString(R.string.about_version, BuildConfig.VERSION_NAME), 13.5f, palette.muted))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        aboutCard.addView(divider(), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
+            leftMargin = dp(18)
+            rightMargin = dp(18)
+        })
+        aboutCard.addView(note(getString(R.string.about_note)).apply {
+            setPadding(dp(18), dp(12), dp(18), dp(14))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        column.addView(aboutCard, cardParams(top = 0))
+
+        val tabs = listOf(
+            NavTab(R.string.nav_home, R.drawable.ic_layout, null),
+            NavTab(R.string.nav_typing, R.drawable.ic_tab_typing, typingAnchor),
+            NavTab(R.string.nav_look, R.drawable.ic_tab_effects, lookAnchor),
+            NavTab(R.string.nav_about, R.drawable.ic_rune_mark, aboutAnchor),
+        )
+        val nav = buildNavBar(scroller, tabs)
+        val glass = prefs.surfaceStyle == 0
+        root.addView(nav, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM,
+        ).apply {
+            if (glass) setMargins(dp(12), 0, dp(12), dp(10))
+        })
+
         setContentView(root)
         applyChrome(root)
     }
 
+    /** One tab of the bottom bar: label, icon and the part of the page it opens. */
+    private class NavTab(val label: Int, val icon: Int, val anchor: View?)
+
+    /** Floating glass or flat material bar at the bottom that jumps between the sections. */
+    private fun buildNavBar(scroller: ScrollView, tabs: List<NavTab>): View {
+        val glass = prefs.surfaceStyle == 0
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val shell = FrameLayout(this).apply {
+            background = if (glass) {
+                GradientDrawable().apply {
+                    setColor((palette.surface and 0x00FFFFFF) or (0xDB shl 24))
+                    cornerRadius = dp(22).toFloat()
+                    setStroke(dp(1), palette.border)
+                }
+            } else {
+                GradientDrawable().apply { setColor(palette.surface) }
+            }
+            elevation = dp(if (glass) 8 else 2).toFloat()
+        }
+        shell.addView(bar, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, dp(58), Gravity.CENTER,
+        ))
+
+        val icons = mutableListOf<ImageView>()
+        val labels = mutableListOf<TextView>()
+        val cells = mutableListOf<LinearLayout>()
+        val mark = GradientDrawable().apply {
+            cornerRadius = dp(16).toFloat()
+            setColor(if (glass) palette.highlight else (palette.accent and 0x00FFFFFF or (0x18 shl 24)))
+        }
+        fun select(index: Int) {
+            cells.forEachIndexed { i, cell ->
+                val on = i == index
+                cell.background = if (on) mark.constantState?.newDrawable() else null
+                val color = if (on) palette.accent else palette.muted
+                icons[i].imageTintList = ColorStateList.valueOf(color)
+                labels[i].setTextColor(color)
+            }
+        }
+
+        tabs.forEachIndexed { index, tab ->
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                foreground = rippleBackground()
+                setOnClickListener {
+                    select(index)
+                    val anchor = tab.anchor
+                    if (anchor == null) scroller.smoothScrollTo(0, 0)
+                    else scroller.smoothScrollTo(0, (anchor.top - dp(12)).coerceAtLeast(0))
+                }
+            }
+            val icon = ImageView(this).apply {
+                setImageResource(tab.icon)
+                imageTintList = ColorStateList.valueOf(palette.muted)
+            }
+            val label = text(getString(tab.label), 10.5f, palette.muted, medium).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+            }
+            cell.addView(icon, LinearLayout.LayoutParams(dp(20), dp(20)))
+            cell.addView(label, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(2) })
+            bar.addView(cell, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                leftMargin = dp(4)
+                rightMargin = dp(4)
+            })
+            icons.add(icon)
+            labels.add(label)
+            cells.add(cell)
+        }
+        select(0)
+        // A manual scroll moves the highlight to the part now on screen.
+        scroller.setOnScrollChangeListener { _, _, y, _, _ ->
+            var active = 0
+            tabs.forEachIndexed { i, tab ->
+                val anchor = tab.anchor
+                if (anchor != null && anchor.top <= y + dp(150)) active = i
+            }
+            select(active)
+        }
+        return shell
+    }
+
     @Suppress("DEPRECATION")
-    private fun applyChrome(root: ScrollView) {
+    private fun applyChrome(root: FrameLayout) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.setDecorFitsSystemWindows(false)
             window.statusBarColor = Color.TRANSPARENT
@@ -1112,28 +1250,38 @@ class SettingsActivity : Activity() {
         setLineSpacing(0f, 1.22f)
     }
 
-    private fun section(column: LinearLayout, titleRes: Int) {
-        column.addView(text(getString(titleRes), 12.5f, palette.accent, medium).apply {
+    /** Adds a section label and returns it, so a bottom-bar tab can scroll here. */
+    private fun section(column: LinearLayout, titleRes: Int): TextView {
+        val title = text(getString(titleRes), 12.5f, palette.accent, medium).apply {
             letterSpacing = 0.08f
-        }, LinearLayout.LayoutParams(
+        }
+        column.addView(title, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
         ).apply {
             topMargin = dp(26)
             bottomMargin = dp(9)
             leftMargin = dp(6)
         })
+        return title
     }
 
+    /** A card: a bright glass pane by default, a flat raised material tile if chosen. */
     private fun card(padding: Int = 0) = LinearLayout(this).apply {
+        val glass = prefs.surfaceStyle == 0
         orientation = LinearLayout.VERTICAL
         background = GradientDrawable().apply {
-            setColor(palette.surface)
-            cornerRadius = dp(20).toFloat()
-            setStroke(dp(1), palette.border)
+            if (glass) {
+                setColor((palette.surface and 0x00FFFFFF) or (0xE6 shl 24))
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), palette.border)
+            } else {
+                setColor(palette.surface)
+                cornerRadius = dp(14).toFloat()
+            }
         }
         clipToOutline = true
         setPadding(dp(padding), dp(padding), dp(padding), dp(padding))
-        elevation = dp(1).toFloat()
+        elevation = dp(if (glass) 1 else 3).toFloat()
     }
 
     private fun inputBackground(): Drawable {

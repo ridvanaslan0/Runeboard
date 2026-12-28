@@ -146,6 +146,16 @@ class Prefs(context: Context) {
         get() = store.getBoolean("clearKeys", true)
         set(v) = store.edit().putBoolean("clearKeys", v).apply()
 
+    /** Keys without any tile or rim: the letters sit straight on the background. */
+    var borderless: Boolean
+        get() = store.getBoolean("borderless", false)
+        set(v) = store.edit().putBoolean("borderless", v).apply()
+
+    /** The look of the settings screen: 0 = liquid glass cards, 1 = flat material. */
+    var surfaceStyle: Int
+        get() = store.getInt("surfaceStyle", 0).coerceIn(0, 1)
+        set(v) = store.edit().putInt("surfaceStyle", v.coerceIn(0, 1)).apply()
+
     /** Capital letter at the start of a sentence. */
     var autoCaps: Boolean
         get() = store.getBoolean("autoCaps", true)
@@ -318,6 +328,7 @@ class Prefs(context: Context) {
             .putInt("keyAlpha", 255)
             .putInt("shape", 1)
             .putBoolean("clearKeys", true)
+            .putBoolean("borderless", false)
             .putBoolean("bold", true)
             .putBoolean("italic", false)
             .putString("fontFamily", ThemeCodec.DEFAULT_FONT)

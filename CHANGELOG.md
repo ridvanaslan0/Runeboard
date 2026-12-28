@@ -1,6 +1,30 @@
 # Changelog
 
-## Unreleased
+## 2.0.0
+
+The typing core now runs in Rust. The word lists, suggestions, correction, frequencies and
+glide decoding moved from Kotlin to a Rust crate (`rust/crates/core`), built for arm64-v8a,
+armeabi-v7a and x86_64 by `rust/build-android.sh`. A small JNI layer (`rust/crates/jni`,
+bound in `engine/RustEngine.kt`) passes words and scores as text buffers. The Kotlin engine
+stays as a fallback: if the native library cannot load, the keyboard uses the old code and
+keeps typing. The dictionary trie is built on the first swipe, so a user who never swipes
+pays nothing. All 26 Rust tests and the Kotlin JVM tests pass. The APK is about 20 MB
+because it carries three native libraries.
+
+Keys can be borderless. Settings > Appearance > Key style now offers Glass, Clear and
+Borderless. A borderless key draws no tile, rim or shadow: the letter sits straight on the
+background, a press shows a soft mark, and the Enter key keeps its accent colour. The
+label is drawn a little larger because it uses the whole key cell. The welcome wizard
+offers the same three styles.
+
+The settings screen has a bottom bar with four tabs: Keyboard, Typing, Look and About. A
+tap scrolls to that part of the page, and a manual scroll moves the highlight by itself. A
+new About card shows the version and what the engine does with the text.
+
+The settings screen has two looks: Liquid glass and Material, chosen in Settings >
+Appearance > Settings style. Liquid glass draws see-through rounded cards with a thin rim
+and a floating bottom bar; Material draws flat raised tiles with small corners and a
+full-width bar. The screen rebuilds at once when the choice changes.
 
 Swipe typing has a new engine, switched on under Settings > Typing > Shape engine (new).
 The view now sends the timed finger trail and the key positions; a normalizer maps them

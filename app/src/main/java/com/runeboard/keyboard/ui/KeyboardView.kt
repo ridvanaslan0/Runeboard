@@ -1186,6 +1186,7 @@ class KeyboardView(context: Context, private val host: KeyboardHost) : LinearLay
         it.typeface = face
         it.shape = prefs.shape
         it.clear = prefs.clearKeys
+        it.borderless = prefs.borderless
         if (prefs.sound) it.sound = AudioManager.FX_KEYPRESS_STANDARD
     }
 

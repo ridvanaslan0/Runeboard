@@ -10,6 +10,9 @@ import java.util.concurrent.Executors
  * Owns the background worker and the dictionaries. Dictionaries are read from the APK
  * assets and are never downloaded, so suggestions work with no network at all. Only the
  * two most recently used languages stay in memory; each index costs several megabytes.
+ *
+ * The dictionary is built by the Rust engine when the native library is in the APK, and by
+ * the Kotlin engine otherwise. Both answer the same [Dictionary] calls.
  */
 object TypingEngines {
     private const val MAX_CACHED = 2
@@ -21,6 +24,16 @@ object TypingEngines {
         }
     }
     private val lock = Any()
+
+    /** Native dictionaries, oldest evicted and freed first. */
+    private val rust = object : LinkedHashMap<String, RustDictionary>(4, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, RustDictionary>?): Boolean {
+            if (size <= MAX_CACHED) return false
+            eldest?.value?.close()
+            return true
+        }
+    }
+
     private val dictionaries = object : LinkedHashMap<String, WordList>(4, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, WordList>?) = size > MAX_CACHED
     }
@@ -29,7 +42,29 @@ object TypingEngines {
         executor.execute(task)
     }
 
-    /** Builds (or returns) the dictionary for a bundled language code. Called on the worker. */
+    private fun asset(context: Context, name: String): String? =
+        runCatching { context.assets.open(name).bufferedReader(Charsets.UTF_8).use { it.readText() } }
+            .getOrNull()
+
+    /**
+     * The dictionary for a bundled language code, built by the Rust engine. Returns null
+     * when the native library is missing or the assets cannot be read, so the caller can
+     * fall back to [dictionary]. Called on the worker.
+     */
+    fun rustDictionary(context: Context, language: String): Dictionary? {
+        if (!RustEngine.available) return null
+        synchronized(lock) { rust[language]?.let { return it } }
+        val dict = asset(context, "dict_$language.txt") ?: return null
+        val glide = asset(context, "glide_$language.txt").orEmpty()
+        val built = RustDictionary.load(dict, glide, Languages.of(language).script) ?: return null
+        synchronized(lock) { rust[language] = built }
+        return built
+    }
+
+    /** The native dictionary if it is already loaded; never blocks. */
+    fun rustLoaded(language: String): Dictionary? = synchronized(lock) { rust[language] }
+
+    /** Builds (or returns) the Kotlin dictionary for a bundled language code. Called on the worker. */
     fun dictionary(context: Context, language: String): WordList {
         synchronized(lock) { dictionaries[language]?.let { return it } }
         val entries = ArrayList<Pair<String, Int>>(26_000)
@@ -70,7 +105,11 @@ object TypingEngines {
 
     /** Frees the dictionaries when the system needs memory; they are rebuilt on next use. */
     fun trim() {
-        synchronized(lock) { dictionaries.clear() }
+        synchronized(lock) {
+            dictionaries.clear()
+            for (list in rust.values) list.close()
+            rust.clear()
+        }
     }
 
     /** The dictionary if it is already loaded; never blocks. Safe from the main thread. */

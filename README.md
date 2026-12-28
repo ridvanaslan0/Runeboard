@@ -2,7 +2,8 @@
 
 **Developed by Rıdvan**
 
-Runeboard is a native Android keyboard (IME) written in Kotlin, with see-through keys over a
+Runeboard is a native Android keyboard (IME) written in Kotlin with a Rust typing engine,
+with see-through keys over a
 blurred background and a black, white and red rune-tile logo.
 Android 8.0 or newer. No third-party runtime libraries; the internet permission is used only
 for optional GIPHY GIF and sticker search.
@@ -253,7 +254,7 @@ endorsed by GIPHY. This project is not affiliated with Apple or Google.
 
 **Geliştirici: Rıdvan**
 
-Kotlin ile yazılmış, saydam tuşlu bir Android klavyesi (Android 8.0+). Siyah, beyaz ve kırmızı
+Kotlin ve Rust motoruyla yazılmış, saydam tuşlu bir Android klavyesi (Android 8.0+). Siyah, beyaz ve kırmızı
 rune-döşe logosuyla Runeboard. Üçüncü taraf çalışma zamanı kütüphanesi yoktur; internet izni
 yalnızca isteğe bağlı GIPHY GIF ve çıkartma araması için kullanılır.
 

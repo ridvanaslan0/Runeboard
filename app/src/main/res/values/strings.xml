@@ -104,6 +104,17 @@
     <string name="key_style">Key style</string>
     <string name="style_glass">Glass</string>
     <string name="style_clear">Clear</string>
+    <string name="style_borderless">Borderless</string>
+    <string name="interface_style">Settings style</string>
+    <string name="style_liquid_glass">Liquid glass</string>
+    <string name="style_material">Material</string>
+    <string name="setup_title">Set up</string>
+    <string name="nav_home">Keyboard</string>
+    <string name="nav_typing">Typing</string>
+    <string name="nav_look">Look</string>
+    <string name="nav_about">About</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_note">Keys, suggestions, correction, glide typing and learning work offline. The engine is written in Rust and runs on the phone. Password, email and web-address fields are never learned.</string>
     <string name="key_height">Key height</string>
     <string name="height_compact">Compact</string>
     <string name="height_normal">Normal</string>

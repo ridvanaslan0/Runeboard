@@ -33,8 +33,8 @@ android {
         applicationId = "com.runeboard.keyboard"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "1.9.0"
+        versionCode = 15
+        versionName = "2.0.0"
         buildConfigField(
             "String",
             "GIPHY_API_KEY",
@@ -45,6 +45,8 @@ android {
             "GIPHY_PROXY_URL",
             "\"${giphyProxyUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
         )
+        // The Rust engine is built for these ABIs by rust/build-android.sh.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
     buildFeatures { buildConfig = true }
     // Media assets are served as seekable content URIs for commitContent/clipboard paste.

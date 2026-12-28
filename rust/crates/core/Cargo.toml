@@ -1,0 +1,12 @@
+[package]
+name = "runeboard-core"
+version = "0.1.0"
+edition = "2021"
+description = "Runeboard typing engine: folding, swipe paths, word list, suggestions"
+license = "MIT"
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+unicode-general-category = "1"

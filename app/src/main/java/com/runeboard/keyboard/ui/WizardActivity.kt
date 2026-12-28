@@ -379,9 +379,9 @@ class WizardActivity : Activity() {
                     ),
                     labelView(R.string.key_style),
                     segmented(
-                        listOf(getString(R.string.style_glass), getString(R.string.style_clear)),
-                        { if (prefs.clearKeys) 1 else 0 },
-                        { prefs.clearKeys = it == 1; refreshIntroPreview() },
+                        listOf(getString(R.string.style_glass), getString(R.string.style_clear), getString(R.string.style_borderless)),
+                        { if (prefs.borderless) 2 else if (prefs.clearKeys) 1 else 0 },
+                        { prefs.borderless = it == 2; prefs.clearKeys = it != 0; refreshIntroPreview() },
                     ),
                     labelView(R.string.key_height),
                     segmented(
@@ -735,9 +735,9 @@ class WizardActivity : Activity() {
                 ))
                 label(column, R.string.key_style)
                 column.addView(segmented(
-                    listOf(getString(R.string.style_glass), getString(R.string.style_clear)),
-                    { if (prefs.clearKeys) 1 else 0 },
-                    { prefs.clearKeys = it == 1; refreshPreview() },
+                    listOf(getString(R.string.style_glass), getString(R.string.style_clear), getString(R.string.style_borderless)),
+                    { if (prefs.borderless) 2 else if (prefs.clearKeys) 1 else 0 },
+                    { prefs.borderless = it == 2; prefs.clearKeys = it != 0; refreshPreview() },
                 ))
                 label(column, R.string.key_height)
                 column.addView(segmented(

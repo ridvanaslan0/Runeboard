@@ -6,7 +6,6 @@ import android.os.Handler
 import android.os.Looper
 import com.runeboard.keyboard.core.Languages
 import com.runeboard.keyboard.core.LayoutBoards
-import com.runeboard.keyboard.engine.swipe.SwipeEngine
 import com.runeboard.keyboard.engine.swipe.TouchKey
 import com.runeboard.keyboard.ui.Prefs
 import java.util.Locale
@@ -25,11 +24,18 @@ class TypingEngine(private val context: Context, private val prefs: Prefs) {
     private val language get() = configured.code
     private val locale get() = Locale.forLanguageTag(configured.locale)
 
+    /** The Rust dictionary when the native library is in the APK, else the Kotlin one. */
+    private fun dictionary(language: String): Dictionary =
+        TypingEngines.rustDictionary(appContext, language)
+            ?: KotlinDictionary(TypingEngines.dictionary(appContext, language), Languages.of(language).script)
+
     /** Starts building the dictionary before the first keystroke. */
     fun preload() {
         if (!configured.dictionary) return
         val language = language
-        TypingEngines.submit { TypingEngines.dictionary(appContext, language) }
+        TypingEngines.submit {
+            TypingEngines.rustDictionary(appContext, language) ?: TypingEngines.dictionary(appContext, language)
+        }
     }
 
     fun suggest(typedRaw: String, previousRaw: String, callback: (List<String>) -> Unit) {
@@ -66,7 +72,7 @@ class TypingEngine(private val context: Context, private val prefs: Prefs) {
         val folds = shiftedFolds(language)
         val script = configured.script
         TypingEngines.submit {
-            val dictionary = TypingEngines.dictionary(appContext, language)
+            val dictionary = dictionary(language)
             val personal = PersonalStore.get(appContext)
             val out = LinkedHashSet<String>()
             for (word in personal.userWords()) {
@@ -101,7 +107,7 @@ class TypingEngine(private val context: Context, private val prefs: Prefs) {
         val script = configured.script
         val previous = normalizeWord(previousRaw, locale)
         TypingEngines.submit {
-            val dictionary = TypingEngines.dictionary(appContext, language)
+            val dictionary = dictionary(language)
             val personal = PersonalStore.get(appContext)
             val folds = shiftedFolds(language)
             val pattern = Swipe.normalize(crossed, script).take(96)
@@ -121,18 +127,7 @@ class TypingEngine(private val context: Context, private val prefs: Prefs) {
                 return@submit
             }
             val near = personal.nextWords(previous, 24)
-            val result = SwipeEngine.decode(
-                raw = keys,
-                points = points,
-                script = script,
-                trie = dictionary.swipeTrie(),
-                limit = 5,
-                context = { word ->
-                    val index = near.indexOf(word)
-                    if (index < 0) 0f else 0.9f - 0.03f * index
-                },
-            )
-            out += result.words
+            out += dictionary.decodeGlide(keys, points, near, 5)
             if (out.isEmpty() && pattern.length >= 2) {
                 for (word in dictionary.swipe(pattern, 5, folds)) out += word
             }
@@ -175,7 +170,7 @@ class TypingEngine(private val context: Context, private val prefs: Prefs) {
     }
 
     private fun compute(language: String, typed: String, previous: String): List<String> {
-        val dictionary = TypingEngines.dictionary(appContext, language)
+        val dictionary = dictionary(language)
         val personal = PersonalStore.get(appContext)
         val out = LinkedHashSet<String>()
 
@@ -202,7 +197,7 @@ class TypingEngine(private val context: Context, private val prefs: Prefs) {
             for (word in personal.near(typed, distance, 2)) {
                 if (out.size < 3) out += word
             }
-            for (hit in dictionary.corrections(typed, limit = 3, minFrequency = 25)) {
+            for (hit in dictionary.corrections(typed, 3, 25, WordList.MAX_EDIT)) {
                 if (out.size >= 3) break
                 out += hit.word
             }
@@ -233,7 +228,9 @@ class TypingEngine(private val context: Context, private val prefs: Prefs) {
         val letters = typedRaw.filter { it.isLetter() }
         if (letters.length >= 2 && letters.all { it.isUpperCase() }) return null
 
-        val dictionary = TypingEngines.loaded(language) ?: return null
+        val dictionary = TypingEngines.rustLoaded(language)
+            ?: TypingEngines.loaded(language)?.let { KotlinDictionary(it, configured.script) }
+            ?: return null
         val personal = PersonalStore.get(appContext)
         // A word the user has used deliberately (or added) is never rewritten.
         if (personal.isKnown(typed)) return null
@@ -243,7 +240,7 @@ class TypingEngine(private val context: Context, private val prefs: Prefs) {
         val distance = if (typed.length >= 5) 2 else 1
         val minFrequency = if (distance == 1) 150 else 700
         val hit = dictionary
-            .corrections(typed, limit = 1, minFrequency = minFrequency, maxDistance = distance)
+            .corrections(typed, 1, minFrequency, distance)
             .firstOrNull() ?: return null
         // Two-edit guesses are only trusted for clearly common words.
         if (hit.distance == 2 && hit.frequency < 2000) return null

@@ -99,6 +99,17 @@
     <string name="corners">Üst köşeler</string>
     <string name="corner_oval">Oval</string>
     <string name="key_style">Tuş stili</string>
+    <string name="style_borderless">Kenarlıksız</string>
+    <string name="interface_style">Ayar ekranı stili</string>
+    <string name="style_liquid_glass">Sıvı cam</string>
+    <string name="style_material">Materyal</string>
+    <string name="setup_title">Kurulum</string>
+    <string name="nav_home">Klavye</string>
+    <string name="nav_typing">Yazma</string>
+    <string name="nav_look">Görünüm</string>
+    <string name="nav_about">Hakkında</string>
+    <string name="about_version">Sürüm %1$s</string>
+    <string name="about_note">Tuşlar, öneriler, düzeltme, kaydırarak yazma ve öğrenme çevrimdışı çalışır. Motor Rust ile yazıldı ve telefonda çalışır. Şifre, e-posta ve web adresi alanlarında hiçbir şey öğrenilmez.</string>
     <string name="style_glass">Cam</string>
     <string name="style_clear">Berrak</string>
     <string name="key_height">Tuş yüksekliği</string>
