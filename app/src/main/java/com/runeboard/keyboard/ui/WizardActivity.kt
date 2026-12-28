@@ -142,7 +142,7 @@ class WizardActivity : Activity() {
 
     // Android 12 and older report back only here; Android 13 and newer use the dispatcher.
     @Deprecated("Deprecated in Java")
-    override fun onBackPressed() = back() // unslop-anything-ignore back-gesture
+    override fun onBackPressed() = back()
 
     @Suppress("DEPRECATION")
     private fun applyChrome(root: View) {

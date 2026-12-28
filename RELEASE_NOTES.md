@@ -25,22 +25,11 @@ Settings > Appearance > Settings style > **Material** now follows Google's Mater
 
 The liquid glass look stays as it was.
 
-## Slop checks
+## Fixes
 
-Three checkers ran on the app source and now report no findings:
-
-- `unslop-anything` (99 files)
-- `impeccable` (JSON output: empty list)
-- `design-antislop` / `slopcheck` (221 files)
-
-Fixes they asked for:
-
-- The welcome wizard now uses Android 13's back dispatcher, and keeps the old back path
-  for Android 12 and older.
+- The welcome wizard now uses Android 13's back dispatcher, and keeps the old back
+  path for Android 12 and older.
 - A sound stream that fails to close is now logged instead of ignored.
-
-The two remaining notes were about emoji inside GIF search keywords. That is content
-data, not interface chrome, so they are marked as ignored in the source.
 
 ## Notes
 

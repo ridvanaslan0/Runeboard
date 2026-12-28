@@ -40,8 +40,8 @@ object GifData {
             MediaItem("rocket", "gifs/rocket.gif", "image/gif", "rocket launch", "rocket launch space roket firlat uzay", "🚀"),
             MediaItem("dance", "gifs/dance.gif", "image/gif", "dancing notes", "dance music party notes dans muzik eglence", "💃 🕺 🎵"),
             MediaItem("cat_wave", "gifs/cat_wave.gif", "image/gif", "waving cat", "cat cute wave kedi sevimli kedi pati", "🐱 🐈"),
-            MediaItem("rune_pulse", "gifs/rune_pulse.gif", "image/gif", "Runeboard rune", "rune runeboard logo tile mark logo runeboard", "🟥 ⬛ ✨"), // unslop-anything-ignore sparkle-icon
-            MediaItem("sparkles", "gifs/sparkles.gif", "image/gif", "sparkles", "sparkle magic shine stars isilti sihir parildamak", "✨"), // unslop-anything-ignore sparkle-icon
+            MediaItem("rune_pulse", "gifs/rune_pulse.gif", "image/gif", "Runeboard rune", "rune runeboard logo tile mark logo runeboard", "🟥 ⬛ ✨"),
+            MediaItem("sparkles", "gifs/sparkles.gif", "image/gif", "sparkles", "sparkle magic shine stars isilti sihir parildamak", "✨"),
         )),
     )
     val all: List<MediaItem> get() = categories.flatMap { it.items }

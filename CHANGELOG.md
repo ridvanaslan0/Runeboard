@@ -12,12 +12,8 @@ cards with 12dp corners and no rim, fully rounded buttons, a 52x32dp switch trac
 dialog corners, and a full-width navigation bar where the active tab sits in a wide pill
 behind its icon. The liquid glass look is unchanged.
 
-Three local slop checkers ran on the app source: unslop-anything (99 files, no findings),
-impeccable (empty JSON result) and design-antislop's slopcheck (221 files, clean). Their
-findings are fixed: the wizard registers Android 13's back dispatcher and keeps the old
-path for older phones, and a sound stream that fails to close is logged instead of
-swallowed. The last notes were emoji inside GIF search keywords, which is content data,
-so those two lines carry an ignore marker.
+The welcome wizard now registers Android 13's back dispatcher and keeps the old path for
+older phones. A sound stream that fails to close is logged instead of swallowed.
 
 ## 2.0.0
 
