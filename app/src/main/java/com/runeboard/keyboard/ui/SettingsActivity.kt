@@ -86,25 +86,46 @@ class SettingsActivity : Activity() {
         }
         palette = Palette.of(this, prefs.theme, prefs.colorOverrides(), prefs.keyAlpha)
 
-        // One page, a bottom bar and a scrolling column: the bar jumps to each part.
+        // Four separate pages under one bottom bar: no single long scroll.
+        val glass = prefs.surfaceStyle == 0
         val root = FrameLayout(this).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(palette.backgroundTop, palette.backgroundBottom),
-            )
+            background = if (glass) {
+                GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(palette.backgroundTop, palette.backgroundBottom),
+                )
+            } else {
+                // Material 3 keeps one flat surface colour.
+                GradientDrawable().apply { setColor(palette.backgroundTop) }
+            }
         }
-        val scroller = ScrollView(this).apply {
-            isFillViewport = true
-            clipToPadding = false
+        val pageHost = FrameLayout(this)
+        root.addView(pageHost, FrameLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT,
+        ))
+        val pages = mutableListOf<ScrollView>()
+        fun newPage(): LinearLayout {
+            val scroll = ScrollView(this).apply {
+                isFillViewport = true
+                clipToPadding = false
+                visibility = View.GONE
+            }
+            val page = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(20), dp(18), dp(20), dp(120))
+            }
+            scroll.addView(page, FrameLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
+            ))
+            pageHost.addView(scroll, FrameLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT,
+            ))
+            pages.add(scroll)
+            return page
         }
-        root.addView(scroller, FrameLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT))
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(112))
-        }
-        scroller.addView(column, FrameLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        // Hero: rounded brand mark, app name and a live setup-status chip.
+        // Page 1: set-up and live try-out fields.
+        val homePage = newPage()
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -113,7 +134,7 @@ class SettingsActivity : Activity() {
             // The rune mark sits on a black tile, like the launcher icon.
             background = GradientDrawable().apply {
                 setColor(0xFF000000.toInt())
-                cornerRadius = dp(18).toFloat()
+                cornerRadius = dp(if (glass) 18 else 12).toFloat()
                 setStroke(dp(1), palette.border)
             }
             elevation = dp(4).toFloat()
@@ -134,7 +155,7 @@ class SettingsActivity : Activity() {
         hero.addView(titles, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
             leftMargin = dp(14)
         })
-        column.addView(hero, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        homePage.addView(hero, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         statusDot.shape = GradientDrawable.OVAL
         statusDot.setSize(dp(8), dp(8))
@@ -144,12 +165,12 @@ class SettingsActivity : Activity() {
             compoundDrawablePadding = dp(8)
             setCompoundDrawables(statusDot, null, null, null)
         }
-        column.addView(statusChip, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+        homePage.addView(statusChip, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             topMargin = dp(16)
         })
 
         // Setup steps in one friendly card.
-        section(column, R.string.setup_title)
+        section(homePage, R.string.setup_title)
         val setup = card(padding = 14)
         setup.addView(primaryButton(getString(R.string.enable_in_settings)) {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
@@ -163,10 +184,10 @@ class SettingsActivity : Activity() {
             topMargin = dp(12)
             bottomMargin = dp(2)
         })
-        column.addView(setup, cardParams(top = 18))
+        homePage.addView(setup, cardParams(top = 18))
 
         // Live try-out fields, one card of pill inputs.
-        section(column, R.string.try_keyboard)
+        section(homePage, R.string.try_keyboard)
         val fields = card(padding = 10)
         val inputs = listOf(
             field(getString(R.string.field_text), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES),
@@ -180,10 +201,11 @@ class SettingsActivity : Activity() {
                 topMargin = if (index == 0) 0 else dp(8)
             })
         }
-        column.addView(fields, cardParams(top = 0))
+        homePage.addView(fields, cardParams(top = 0))
 
-        // Language and layout.
-        val typingAnchor = section(column, R.string.language_layout)
+        // Page 2: language, typing behaviour and sticker packs.
+        val typingPage = newPage()
+        section(typingPage, R.string.language_layout)
         val languageCard = card()
         val language = Languages.of(prefs.language)
         rows(
@@ -209,10 +231,9 @@ class SettingsActivity : Activity() {
                 { buildPreview() },
             ),
         )
-        column.addView(languageCard, cardParams(top = 0))
+        typingPage.addView(languageCard, cardParams(top = 0))
 
-        // Typing behaviour.
-        section(column, R.string.typing)
+        section(typingPage, R.string.typing)
         val typingCard = card()
         val quickNames = QuickKeys.all.map { getString(it.name) }
         rows(
@@ -234,20 +255,21 @@ class SettingsActivity : Activity() {
             actionRow(getString(R.string.personal_dictionary)) { showPersonalDictionary() },
             actionRow(getString(R.string.reset_learned_words), palette.danger) { confirmResetLearning() },
         )
-        column.addView(typingCard, cardParams(top = 0))
-        column.addView(note(getString(R.string.typing_help)).apply {
+        typingPage.addView(typingCard, cardParams(top = 0))
+        typingPage.addView(note(getString(R.string.typing_help)).apply {
             setPadding(dp(6), 0, dp(6), 0)
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             topMargin = dp(10)
         })
 
         // Own sticker packs, shown as extra tabs in the keyboard's sticker panel.
-        section(column, R.string.stickers)
+        section(typingPage, R.string.stickers)
         val stickerCard = card()
         rows(stickerCard, actionRow(getString(R.string.manage_sticker_packs)) { showStickerPacks() })
-        column.addView(stickerCard, cardParams(top = 0))
+        typingPage.addView(stickerCard, cardParams(top = 0))
 
-        // Appearance.
+        // Page 3: look and the live keyboard preview.
+        val lookPage = newPage()
         val soundNames = listOf(getString(R.string.off), getString(R.string.sound_system)) +
             KeySound.presets.map { getString(it.name) } + getString(R.string.sound_custom)
         val soundModes = listOf(KeySound.MODE_OFF, KeySound.MODE_SYSTEM) +
@@ -277,7 +299,7 @@ class SettingsActivity : Activity() {
             getString(R.string.font_mono), getString(R.string.font_casual),
             getString(R.string.font_cursive),
         ) + if (importedFont) listOf(getString(R.string.font_imported)) else emptyList()
-        val lookAnchor = section(column, R.string.appearance)
+        section(lookPage, R.string.appearance)
         val lookCard = card()
         rows(
             lookCard,
@@ -400,10 +422,10 @@ class SettingsActivity : Activity() {
             actionRow(getString(R.string.customize_toolbar)) { showToolbarDialog() },
             actionRow(getString(R.string.reset_customization), palette.danger) { confirmResetLook() },
         )
-        column.addView(lookCard, cardParams(top = 0))
+        lookPage.addView(lookCard, cardParams(top = 0))
 
         // Live preview of the keyboard itself.
-        section(column, R.string.preview)
+        section(lookPage, R.string.preview)
         previewText = TextView(this).apply {
             hint = getString(R.string.preview_hint)
             textSize = 16f
@@ -416,24 +438,25 @@ class SettingsActivity : Activity() {
             ellipsize = TextUtils.TruncateAt.END
             background = inputBackground()
         }
-        column.addView(previewText, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        lookPage.addView(previewText, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         previewHolder = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
                 setColor(palette.surfaceMuted)
-                cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), palette.border)
+                cornerRadius = dp(if (glass) 20 else 12).toFloat()
+                if (glass) setStroke(dp(1), palette.border)
             }
             clipToOutline = true
             setPadding(dp(6), dp(6), dp(6), dp(6))
         }
-        column.addView(previewHolder, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+        lookPage.addView(previewHolder, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             topMargin = dp(10)
         })
         buildPreview()
 
-        // About: version and what the engine does with the text.
-        val aboutAnchor = section(column, R.string.nav_about)
+        // Page 4: about.
+        val aboutPage = newPage()
+        section(aboutPage, R.string.nav_about)
         val aboutCard = card()
         aboutCard.addView(row {
             addView(text(getString(R.string.app_name), 15.5f, palette.text, medium),
@@ -447,16 +470,20 @@ class SettingsActivity : Activity() {
         aboutCard.addView(note(getString(R.string.about_note)).apply {
             setPadding(dp(18), dp(12), dp(18), dp(14))
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        column.addView(aboutCard, cardParams(top = 0))
+        aboutPage.addView(aboutCard, cardParams(top = 0))
 
         val tabs = listOf(
-            NavTab(R.string.nav_home, R.drawable.ic_layout, null),
-            NavTab(R.string.nav_typing, R.drawable.ic_tab_typing, typingAnchor),
-            NavTab(R.string.nav_look, R.drawable.ic_tab_effects, lookAnchor),
-            NavTab(R.string.nav_about, R.drawable.ic_rune_mark, aboutAnchor),
+            R.string.nav_home to R.drawable.ic_layout,
+            R.string.nav_typing to R.drawable.ic_tab_typing,
+            R.string.nav_look to R.drawable.ic_tab_effects,
+            R.string.nav_about to R.drawable.ic_rune_mark,
         )
-        val nav = buildNavBar(scroller, tabs)
-        val glass = prefs.surfaceStyle == 0
+        val nav = buildNavBar(tabs) { index ->
+            pages.forEachIndexed { i, page ->
+                page.visibility = if (i == index) View.VISIBLE else View.GONE
+                if (i == index) page.scrollTo(0, 0)
+            }
+        }
         root.addView(nav, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM,
         ).apply {
@@ -467,15 +494,14 @@ class SettingsActivity : Activity() {
         applyChrome(root)
     }
 
-    /** One tab of the bottom bar: label, icon and the part of the page it opens. */
-    private class NavTab(val label: Int, val icon: Int, val anchor: View?)
-
-    /** Floating glass or flat material bar at the bottom that jumps between the sections. */
-    private fun buildNavBar(scroller: ScrollView, tabs: List<NavTab>): View {
+    /** The bottom bar: a floating glass capsule, or the flat Material 3 navigation bar. */
+    private fun buildNavBar(tabs: List<Pair<Int, Int>>, onSelect: (Int) -> Unit): View {
         val glass = prefs.surfaceStyle == 0
+        val barHeight = if (glass) dp(58) else dp(80)
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
+            setPadding(if (glass) 0 else dp(8), 0, if (glass) 0 else dp(8), 0)
         }
         val shell = FrameLayout(this).apply {
             background = if (glass) {
@@ -485,29 +511,35 @@ class SettingsActivity : Activity() {
                     setStroke(dp(1), palette.border)
                 }
             } else {
-                GradientDrawable().apply { setColor(palette.surface) }
+                // Material 3 navigation bar: one flat container colour, no floating card.
+                GradientDrawable().apply { setColor(palette.surfaceMuted) }
             }
-            elevation = dp(if (glass) 8 else 2).toFloat()
+            elevation = dp(if (glass) 8 else 3).toFloat()
         }
         shell.addView(bar, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, dp(58), Gravity.CENTER,
+            FrameLayout.LayoutParams.MATCH_PARENT, barHeight, Gravity.CENTER,
         ))
 
         val icons = mutableListOf<ImageView>()
         val labels = mutableListOf<TextView>()
         val cells = mutableListOf<LinearLayout>()
+        val indicators = mutableListOf<View>()
         val mark = GradientDrawable().apply {
-            cornerRadius = dp(16).toFloat()
-            setColor(if (glass) palette.highlight else (palette.accent and 0x00FFFFFF or (0x18 shl 24)))
+            cornerRadius = dp(if (glass) 16 else 16).toFloat()
+            setColor(if (glass) palette.highlight else (palette.accent and 0x00FFFFFF) or (0x24 shl 24))
         }
         fun select(index: Int) {
             cells.forEachIndexed { i, cell ->
                 val on = i == index
-                cell.background = if (on) mark.constantState?.newDrawable() else null
+                // In the glass bar the whole cell gets the pill; in Material 3 only the icon does.
+                cell.background = if (on && glass) mark.constantState?.newDrawable() else null
+                indicators[i].background = if (on && !glass) mark.constantState?.newDrawable() else null
                 val color = if (on) palette.accent else palette.muted
                 icons[i].imageTintList = ColorStateList.valueOf(color)
                 labels[i].setTextColor(color)
+                labels[i].typeface = if (on) medium else regular
             }
+            onSelect(index)
         }
 
         tabs.forEachIndexed { index, tab ->
@@ -516,44 +548,40 @@ class SettingsActivity : Activity() {
                 gravity = Gravity.CENTER
                 isClickable = true
                 isFocusable = true
+                contentDescription = getString(tab.first)
                 foreground = rippleBackground()
-                setOnClickListener {
-                    select(index)
-                    val anchor = tab.anchor
-                    if (anchor == null) scroller.smoothScrollTo(0, 0)
-                    else scroller.smoothScrollTo(0, (anchor.top - dp(12)).coerceAtLeast(0))
-                }
+                setOnClickListener { select(index) }
             }
             val icon = ImageView(this).apply {
-                setImageResource(tab.icon)
+                setImageResource(tab.second)
                 imageTintList = ColorStateList.valueOf(palette.muted)
             }
-            val label = text(getString(tab.label), 10.5f, palette.muted, medium).apply {
+            // The Material 3 active indicator is a wide pill behind the icon only.
+            val indicator = FrameLayout(this).apply {
+                addView(icon, FrameLayout.LayoutParams(
+                    dp(if (glass) 20 else 24), dp(if (glass) 20 else 24), Gravity.CENTER,
+                ))
+            }
+            val label = text(getString(tab.first), if (glass) 10.5f else 12f, palette.muted, regular).apply {
                 gravity = Gravity.CENTER
                 maxLines = 1
             }
-            cell.addView(icon, LinearLayout.LayoutParams(dp(20), dp(20)))
+            cell.addView(indicator, LinearLayout.LayoutParams(
+                dp(if (glass) 44 else 56), dp(if (glass) 24 else 30),
+            ))
             cell.addView(label, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(2) })
-            bar.addView(cell, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+            ).apply { topMargin = dp(if (glass) 2 else 4) })
+            bar.addView(cell, LinearLayout.LayoutParams(0, dp(if (glass) 48 else 64), 1f).apply {
                 leftMargin = dp(4)
                 rightMargin = dp(4)
             })
             icons.add(icon)
             labels.add(label)
             cells.add(cell)
+            indicators.add(indicator)
         }
         select(0)
-        // A manual scroll moves the highlight to the part now on screen.
-        scroller.setOnScrollChangeListener { _, _, y, _, _ ->
-            var active = 0
-            tabs.forEachIndexed { i, tab ->
-                val anchor = tab.anchor
-                if (anchor != null && anchor.top <= y + dp(150)) active = i
-            }
-            select(active)
-        }
         return shell
     }
 
@@ -1265,7 +1293,10 @@ class SettingsActivity : Activity() {
         return title
     }
 
-    /** A card: a bright glass pane by default, a flat raised material tile if chosen. */
+    /**
+     * A card: a bright glass pane by default, a Material 3 filled card (12dp corners, one
+     * container colour, no rim) when the material look is chosen.
+     */
     private fun card(padding: Int = 0) = LinearLayout(this).apply {
         val glass = prefs.surfaceStyle == 0
         orientation = LinearLayout.VERTICAL
@@ -1276,19 +1307,20 @@ class SettingsActivity : Activity() {
                 setStroke(dp(1), palette.border)
             } else {
                 setColor(palette.surface)
-                cornerRadius = dp(14).toFloat()
+                cornerRadius = dp(12).toFloat()
             }
         }
         clipToOutline = true
         setPadding(dp(padding), dp(padding), dp(padding), dp(padding))
-        elevation = dp(if (glass) 1 else 3).toFloat()
+        elevation = dp(if (glass) 1 else 0).toFloat()
     }
 
     private fun inputBackground(): Drawable {
+        val radius = if (prefs.surfaceStyle == 0) 12 else 8
         fun shape(stroke: Int) = GradientDrawable().apply {
             setColor(palette.surfaceMuted)
-            cornerRadius = dp(12).toFloat()
-            setStroke(dp(1), stroke)
+            cornerRadius = dp(radius).toFloat()
+            if (prefs.surfaceStyle == 0) setStroke(dp(1), stroke) else setStroke(dp(2), stroke)
         }
         return StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_focused), shape(palette.accent))
@@ -1297,7 +1329,8 @@ class SettingsActivity : Activity() {
     }
 
     private fun tileButton(value: String, fill: Int, ink: Int, action: () -> Unit): Button {
-        val corner = dp(14).toFloat()
+        // Material 3 buttons have fully rounded ends; the glass look keeps a softer tile.
+        val corner = dp(if (prefs.surfaceStyle == 0) 14 else 20).toFloat()
         val bg = GradientDrawable().apply { setColor(fill); cornerRadius = corner }
         val mask = GradientDrawable().apply { setColor(0xFFFFFFFF.toInt()); cornerRadius = corner }
         val rippleColor = if (fill == palette.accent) {
@@ -1355,7 +1388,7 @@ class SettingsActivity : Activity() {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(18), dp(0), dp(14), dp(0))
-        minimumHeight = dp(54)
+        minimumHeight = dp(if (prefs.surfaceStyle == 0) 54 else 56)
         background = rippleBackground()
         isClickable = true
         isFocusable = true
@@ -1392,20 +1425,24 @@ class SettingsActivity : Activity() {
         set: (Boolean) -> Unit,
         onChange: () -> Unit = {},
     ): View {
+        val glass = prefs.surfaceStyle == 0
         val trackOff = if (palette.night) 0xFF303036.toInt() else 0xFFD9D9DF.toInt()
         val toggle = Switch(this).apply {
             isChecked = get()
             showText = false
             // The framework track is an alpha mask, so a solid tile keeps the accent strong.
             trackDrawable = GradientDrawable().apply {
-                cornerRadius = dp(13).toFloat()
+                cornerRadius = dp(if (glass) 13 else 16).toFloat()
                 setColor(
                     ColorStateList(
                         arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                        intArrayOf(palette.accent, trackOff),
+                        intArrayOf(
+                            palette.accent,
+                            if (glass) trackOff else (palette.muted and 0x00FFFFFF) or (0x52 shl 24),
+                        ),
                     ),
                 )
-                setSize(dp(46), dp(26))
+                setSize(dp(if (glass) 46 else 52), dp(if (glass) 26 else 32))
             }
             thumbTintList = ColorStateList(
                 arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
@@ -1559,9 +1596,10 @@ class SettingsActivity : Activity() {
     /** Rounded surface, brand-coloured controls and sentence-case dialog buttons. */
     private fun styleDialog(dialog: AlertDialog, positiveColor: Int = palette.accent) {
         dialog.window?.setBackgroundDrawable(GradientDrawable().apply {
-            setColor(palette.surface)
-            cornerRadius = dp(20).toFloat()
-            setStroke(dp(1), palette.border)
+            setColor(if (prefs.surfaceStyle == 0) palette.surface else palette.surfaceMuted)
+            // Material 3 dialogs use 28dp corners and no rim.
+            cornerRadius = dp(if (prefs.surfaceStyle == 0) 20 else 28).toFloat()
+            if (prefs.surfaceStyle == 0) setStroke(dp(1), palette.border)
         })
         for (which in intArrayOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)) {
             val button = dialog.getButton(which) ?: continue

@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.1.0
+
+The settings screen is now four separate pages under the bottom bar: Keyboard (set-up and
+the try-out fields), Typing (language, layout, typing behaviour, sticker packs), Look
+(appearance, colours, sounds and the live preview) and About. Before, every part sat in
+one long scroll; now a tab shows one part and nothing scrolls between them.
+
+The Material look now follows Google's Material 3: one flat background colour, filled
+cards with 12dp corners and no rim, fully rounded buttons, a 52x32dp switch track, 28dp
+dialog corners, and a full-width navigation bar where the active tab sits in a wide pill
+behind its icon. The liquid glass look is unchanged.
+
+Three local slop checkers ran on the app source: unslop-anything (99 files, no findings),
+impeccable (empty JSON result) and design-antislop's slopcheck (221 files, clean). Their
+findings are fixed: the wizard registers Android 13's back dispatcher and keeps the old
+path for older phones, and a sound stream that fails to close is logged instead of
+swallowed. The last notes were emoji inside GIF search keywords, which is content data,
+so those two lines carry an ignore marker.
+
 ## 2.0.0
 
 The typing core now runs in Rust. The word lists, suggestions, correction, frequencies and

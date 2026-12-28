@@ -30,6 +30,7 @@ import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import android.window.OnBackInvokedDispatcher
 import com.runeboard.keyboard.R
 import com.runeboard.keyboard.core.ThemeCodec
 import com.runeboard.keyboard.core.ToolbarLayout
@@ -111,6 +112,12 @@ class WizardActivity : Activity() {
         }
         setContentView(host)
         applyChrome(host)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // Android 13 and newer report back through the dispatcher, not onBackPressed.
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+            ) { back() }
+        }
         if (inEditor) showEditor(animate = false) else showIntro(animate = false)
     }
 
@@ -121,17 +128,21 @@ class WizardActivity : Activity() {
         outState.putBoolean("editor", inEditor)
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
+    /** Back goes one intro page back, or leaves the theme creator without losing the theme. */
+    private fun back() {
         when {
             inEditor -> {
                 step = INTRO_PAGES - 1
                 showIntro(animate = true)
             }
             step > 0 -> goIntro(step - 1)
-            else -> super.onBackPressed()
+            else -> finish()
         }
     }
+
+    // Android 12 and older report back only here; Android 13 and newer use the dispatcher.
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() = back() // unslop-anything-ignore back-gesture
 
     @Suppress("DEPRECATION")
     private fun applyChrome(root: View) {

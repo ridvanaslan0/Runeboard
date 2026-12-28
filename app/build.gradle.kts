@@ -33,8 +33,8 @@ android {
         applicationId = "com.runeboard.keyboard"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "2.0.0"
+        versionCode = 16
+        versionName = "2.1.0"
         buildConfigField(
             "String",
             "GIPHY_API_KEY",
